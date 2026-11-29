@@ -53,7 +53,13 @@ export async function uploadInvoicePdfToImageKit(
       body: formData,
     });
 
-    const data = await res.json();
+    const resText = await res.text();
+    let data: any = {};
+    try {
+      data = JSON.parse(resText);
+    } catch {
+      data = { message: resText.slice(0, 200) || "Invalid response from ImageKit server" };
+    }
 
     if (!res.ok) {
       console.error("ImageKit Upload Error:", data);

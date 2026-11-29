@@ -497,7 +497,18 @@ export function TaxInvoiceModal({
         }),
       });
 
-      const data = await res.json();
+      const resText = await res.text();
+      let data: any = {};
+      try {
+        data = JSON.parse(resText);
+      } catch {
+        data = {
+          success: false,
+          error:
+            resText.slice(0, 150) ||
+            "Server returned an invalid non-JSON response.",
+        };
+      }
       if (data.imageKitUrl && onInvoicePdfUploaded) {
         onInvoicePdfUploaded(booking.id, data.imageKitUrl);
       }

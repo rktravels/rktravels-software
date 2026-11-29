@@ -81,6 +81,30 @@ function WhatsAppIcon({ className = "w-3.5 h-3.5" }: { className?: string }) {
   );
 }
 
+function serializeBookingForApi(booking: any): any {
+  if (!booking) return booking;
+  const serialized: Record<string, any> = {};
+  for (const [key, val] of Object.entries(booking)) {
+    if (val === undefined) continue;
+    if (
+      val &&
+      typeof val === "object" &&
+      typeof (val as any).toDate === "function"
+    ) {
+      serialized[key] = (val as any).toDate().toISOString();
+    } else if (
+      val &&
+      typeof val === "object" &&
+      typeof (val as any).seconds === "number"
+    ) {
+      serialized[key] = new Date((val as any).seconds * 1000).toISOString();
+    } else {
+      serialized[key] = val;
+    }
+  }
+  return serialized;
+}
+
 export type BookingStatus =
   | "New"
   | "Confirmed"
@@ -1697,16 +1721,46 @@ export default function BookingsPage() {
           ...cleanedUpdatePayload,
         } as BookingRecord;
 
-        if (bookingStatus === "Confirmed" && finalTravelerMobile) {
+        // 1. Auto-dispatch WhatsApp Booking Confirmed notification on save
+        if (finalTravelerMobile) {
           fetch("/api/whatsapp/send-booking-confirmation", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-              booking: updatedBookingItem,
+              booking: serializeBookingForApi(updatedBookingItem),
               recipientPhone: finalTravelerMobile,
               companyName: selectedEntityName || "RK Travels",
             }),
-          }).catch(console.error);
+          })
+            .then(async (res) => {
+              const text = await res.text();
+              try {
+                const d = JSON.parse(text);
+                if (d.success) console.log("Booking Confirmed WhatsApp auto-dispatched");
+              } catch {}
+            })
+            .catch(console.error);
+        }
+
+        // 2. Auto-dispatch WhatsApp Driver & Vehicle Assigned notification once trip sheet is prepared
+        if (finalTravelerMobile && (selectedDriverName || selectedVehicleReg)) {
+          fetch("/api/whatsapp/send-driver-assigned", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              booking: serializeBookingForApi(updatedBookingItem),
+              recipientPhone: finalTravelerMobile,
+              companyName: selectedEntityName || "RK Travels",
+            }),
+          })
+            .then(async (res) => {
+              const text = await res.text();
+              try {
+                const d = JSON.parse(text);
+                if (d.success) console.log("Driver & Vehicle WhatsApp auto-dispatched");
+              } catch {}
+            })
+            .catch(console.error);
         }
 
         setFeedback({
@@ -1844,16 +1898,46 @@ export default function BookingsPage() {
         ...cleanedBookingPayload,
       } as BookingRecord;
 
-      if (bookingStatus === "Confirmed" && finalTravelerMobile) {
+      // 1. Auto-dispatch WhatsApp Booking Confirmed notification on save
+      if (finalTravelerMobile) {
         fetch("/api/whatsapp/send-booking-confirmation", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            booking: savedBookingItem,
+            booking: serializeBookingForApi(savedBookingItem),
             recipientPhone: finalTravelerMobile,
             companyName: selectedEntityName || "RK Travels",
           }),
-        }).catch(console.error);
+        })
+          .then(async (res) => {
+            const text = await res.text();
+            try {
+              const d = JSON.parse(text);
+              if (d.success) console.log("Booking Confirmed WhatsApp auto-dispatched");
+            } catch {}
+          })
+          .catch(console.error);
+      }
+
+      // 2. Auto-dispatch WhatsApp Driver & Vehicle Assigned notification once trip sheet is prepared
+      if (finalTravelerMobile && (selectedDriverName || selectedVehicleReg)) {
+        fetch("/api/whatsapp/send-driver-assigned", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            booking: serializeBookingForApi(savedBookingItem),
+            recipientPhone: finalTravelerMobile,
+            companyName: selectedEntityName || "RK Travels",
+          }),
+        })
+          .then(async (res) => {
+            const text = await res.text();
+            try {
+              const d = JSON.parse(text);
+              if (d.success) console.log("Driver & Vehicle WhatsApp auto-dispatched");
+            } catch {}
+          })
+          .catch(console.error);
       }
 
       setFeedback({
@@ -1907,6 +1991,69 @@ export default function BookingsPage() {
       if (viewingBooking && viewingBooking.id === bookingItem.id) {
         setViewingBooking(updatedRecord);
       }
+
+      // 3. Auto-dispatch WhatsApp Invoice notification once invoice is prepared
+      const invoicePhone =
+        updatedRecord.travelerMobile ||
+        (updatedRecord as any).customerMobile ||
+        (updatedRecord as any).contactNumber;
+
+      if (invoicePhone) {
+        const entity =
+          rawEntities.find(
+            (e) =>
+              e.id === updatedRecord.entityId ||
+              (e.legalName &&
+                e.legalName.toLowerCase() ===
+                  updatedRecord.entityName?.toLowerCase())
+          ) || rawEntities[0] || {};
+        const comp =
+          rawCompanies.find(
+            (c) =>
+              c.id === updatedRecord.customerId ||
+              c.legalName === updatedRecord.customerName ||
+              c.companyName === updatedRecord.customerName
+          ) || {};
+
+        fetch("/api/whatsapp/send-invoice", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            booking: serializeBookingForApi(updatedRecord),
+            entityData: entity,
+            companyData: comp,
+            recipientPhone: invoicePhone,
+          }),
+        })
+          .then(async (res) => {
+            const text = await res.text();
+            try {
+              const d = JSON.parse(text);
+              if (d.imageKitUrl) {
+                await updateDoc(doc(db, "bookings", bookingItem.id), {
+                  invoicePdfUrl: d.imageKitUrl,
+                  updatedAt: serverTimestamp(),
+                });
+                setBookings((prev) =>
+                  prev.map((b) =>
+                    b.id === bookingItem.id
+                      ? { ...b, invoicePdfUrl: d.imageKitUrl }
+                      : b
+                  )
+                );
+              }
+              if (d.success) {
+                setFeedback({
+                  type: "success",
+                  message: `Invoice #${nextInvNum} generated, uploaded to ImageKit & sent via WhatsApp!`,
+                });
+                setTimeout(() => setFeedback(null), 4000);
+              }
+            } catch {}
+          })
+          .catch(console.error);
+      }
+
       setFeedback({
         type: "success",
         message: `Invoice ${nextInvNum} generated successfully!`,
@@ -1953,13 +2100,19 @@ export default function BookingsPage() {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
-                booking: targetBooking,
+                booking: serializeBookingForApi(targetBooking),
                 recipientPhone: phone,
                 companyName: targetBooking.entityName || "RK Travels",
               }),
             })
               .then(async (res) => {
-                const data = await res.json();
+                const text = await res.text();
+                let data: any = {};
+                try {
+                  data = JSON.parse(text);
+                } catch {
+                  data = { success: false, error: text.slice(0, 150) };
+                }
                 if (data.success) {
                   setFeedback({
                     type: "success",
@@ -2282,7 +2435,18 @@ export default function BookingsPage() {
         body: JSON.stringify(payload),
       });
 
-      const data = await res.json();
+      const resText = await res.text();
+      let data: any = {};
+      try {
+        data = JSON.parse(resText);
+      } catch {
+        data = {
+          success: false,
+          error:
+            resText.slice(0, 150) ||
+            "Server returned an invalid non-JSON response.",
+        };
+      }
 
       if (data.imageKitUrl && whatsAppModalBooking.id) {
         await updateDoc(doc(db, "bookings", whatsAppModalBooking.id), {

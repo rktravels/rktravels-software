@@ -41,6 +41,8 @@ export function formatOrdinalDate(d?: any): string {
       dateObj = new Date(d.includes("T") ? d : d + "T00:00:00");
     } else if (d.toDate && typeof d.toDate === "function") {
       dateObj = d.toDate();
+    } else if (d.seconds && typeof d.seconds === "number") {
+      dateObj = new Date(d.seconds * 1000);
     } else {
       dateObj = new Date(d);
     }
@@ -256,7 +258,13 @@ export async function sendMetaWhatsAppMessage(payload: {
         body: JSON.stringify(templateBody),
       });
 
-      const data = await res.json();
+      const resText = await res.text();
+      let data: any = {};
+      try {
+        data = JSON.parse(resText);
+      } catch {
+        data = { error: { message: resText.slice(0, 200) || "Invalid response from WhatsApp API" } };
+      }
 
       if (res.ok && data.messages && data.messages.length > 0) {
         return {
@@ -289,7 +297,14 @@ export async function sendMetaWhatsAppMessage(payload: {
         }),
       });
 
-      const textData = await textRes.json();
+      const textResText = await textRes.text();
+      let textData: any = {};
+      try {
+        textData = JSON.parse(textResText);
+      } catch {
+        textData = { error: { message: textResText.slice(0, 200) } };
+      }
+
       if (textRes.ok && textData.messages && textData.messages.length > 0) {
         return {
           success: true,
@@ -343,7 +358,14 @@ export async function sendMetaWhatsAppMessage(payload: {
       }),
     });
 
-    const textData = await textRes.json();
+    const textResText = await textRes.text();
+    let textData: any = {};
+    try {
+      textData = JSON.parse(textResText);
+    } catch {
+      textData = { error: { message: textResText.slice(0, 200) } };
+    }
+
     if (textRes.ok && textData.messages && textData.messages.length > 0) {
       return {
         success: true,
