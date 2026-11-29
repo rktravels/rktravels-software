@@ -130,7 +130,7 @@ const OWNERSHIP_TYPES = [
   "Leased",
 ];
 
-export const AVAILABILITY_STATUS_OPTIONS = [
+const AVAILABILITY_STATUS_OPTIONS = [
   "Available (On Call)",
   "On Trip",
   "Off Duty",
@@ -139,7 +139,7 @@ export const AVAILABILITY_STATUS_OPTIONS = [
 ];
 
 // 50 Realistic Commercial Drivers Sample Dummy Generator
-export function getSample50DriversList(): Partial<DriverItem>[] {
+function getSample50DriversList(): Partial<DriverItem>[] {
   const driverNames = [
     "Ramesh Kumar", "Suresh Reddy", "Mohammed Imran", "Venkat Rao", "Rajesh Sharma",
     "K. Srinivas", "Anand Verma", "Santosh Naik", "Ravi Teja", "Satish Goud",
@@ -255,7 +255,7 @@ export function getSample50DriversList(): Partial<DriverItem>[] {
   });
 }
 
-export function generateSample50DriversCSV(): string {
+function generateSample50DriversCSV(): string {
   const headers = [
     "Full Name",
     "Mobile Number",

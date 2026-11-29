@@ -57,7 +57,7 @@ import { SearchableSelect } from "@/components/SearchableSelect";
 import { CustomDatePicker } from "@/components/CustomDatePicker";
 
 // Indian States with Vehicle Registration Codes
-export const INDIAN_STATES = [
+const INDIAN_STATES = [
   { code: "TS", name: "Telangana" },
   { code: "AP", name: "Andhra Pradesh" },
   { code: "KA", name: "Karnataka" },

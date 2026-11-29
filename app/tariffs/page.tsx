@@ -144,7 +144,7 @@ export interface TariffCalculationSettings {
   outstationGraceMinutes: number;
 }
 
-export const DEFAULT_TARIFF_SETTINGS: TariffCalculationSettings = {
+const DEFAULT_TARIFF_SETTINGS: TariffCalculationSettings = {
   dayRentDayMode: "24hour",
   dayRentDayHours: 24,
   nightChargeFrom: "22:00",

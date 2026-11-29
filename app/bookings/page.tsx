@@ -66,7 +66,7 @@ import { OffCanvas } from "@/components/OffCanvas";
 import { SearchableSelect, type SearchableSelectOption } from "@/components/SearchableSelect";
 import { CustomDatePicker } from "@/components/CustomDatePicker";
 import { CustomTimePicker } from "@/components/CustomTimePicker";
-import { ALL_INDIA_STATES_DATA } from "@/app/locations/page";
+import { ALL_INDIA_STATES_DATA } from "@/lib/locations-data";
 import { TaxInvoiceModal } from "@/components/TaxInvoiceModal";
 import TripSheetModal from "@/components/TripSheetModal";
 import { generateNextInvoiceNumber } from "@/lib/invoice-utils";
@@ -83,6 +83,7 @@ function WhatsAppIcon({ className = "w-3.5 h-3.5" }: { className?: string }) {
 
 export type BookingStatus =
   | "New"
+  | "Confirmed"
   | "Trip In Progress"
   | "Trip Completed"
   | "Invoice Generated"
@@ -183,6 +184,8 @@ export interface BookingRecord {
   // Invoice & Fuel Specifics
   invoiceNumber?: string;
   invoiceDate?: string;
+  invoicePdfUrl?: string;
+  invoicePdfUploadedAt?: any;
   fuelChargesCost?: number;
   fuelRatePerKm?: number;       // kept for backward compat (old bookings)
   vehicleMileageKmpl?: number;  // km per litre of assigned vehicle
@@ -271,6 +274,17 @@ export default function BookingsPage() {
   const [emailCustomMessage, setEmailCustomMessage] = useState<string>("");
   const [isSendingEmail, setIsSendingEmail] = useState<boolean>(false);
   const [emailError, setEmailError] = useState<string | null>(null);
+
+  // WhatsApp Quick Dispatch Modal State
+  const [whatsAppModalBooking, setWhatsAppModalBooking] = useState<BookingRecord | null>(null);
+  const [whatsAppModalType, setWhatsAppModalType] = useState<"invoice" | "confirmed" | "driver">("confirmed");
+  const [whatsAppModalPhone, setWhatsAppModalPhone] = useState<string>("");
+  const [isSendingWhatsAppModal, setIsSendingWhatsAppModal] = useState<boolean>(false);
+  const [whatsAppModalFeedback, setWhatsAppModalFeedback] = useState<{
+    type: "success" | "error" | "info";
+    message: string;
+    waMeUrl?: string;
+  } | null>(null);
 
   // =========================================================================
   // TAB 1: DETAILS STATE
@@ -1683,6 +1697,18 @@ export default function BookingsPage() {
           ...cleanedUpdatePayload,
         } as BookingRecord;
 
+        if (bookingStatus === "Confirmed" && finalTravelerMobile) {
+          fetch("/api/whatsapp/send-booking-confirmation", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              booking: updatedBookingItem,
+              recipientPhone: finalTravelerMobile,
+              companyName: selectedEntityName || "RK Travels",
+            }),
+          }).catch(console.error);
+        }
+
         setFeedback({
           type: "success",
           message: "Booking updated successfully! Trip sheet ready.",
@@ -1818,6 +1844,18 @@ export default function BookingsPage() {
         ...cleanedBookingPayload,
       } as BookingRecord;
 
+      if (bookingStatus === "Confirmed" && finalTravelerMobile) {
+        fetch("/api/whatsapp/send-booking-confirmation", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            booking: savedBookingItem,
+            recipientPhone: finalTravelerMobile,
+            companyName: selectedEntityName || "RK Travels",
+          }),
+        }).catch(console.error);
+      }
+
       setFeedback({
         type: "success",
         message: `Booking ${bookingNumber} created successfully! Trip sheet generated.`,
@@ -1900,6 +1938,41 @@ export default function BookingsPage() {
           prev ? { ...prev, bookingStatus: newStatus } : null
         );
       }
+
+      // Auto-dispatch WhatsApp Booking Confirmed notification
+      if (newStatus === "Confirmed") {
+        const targetBooking =
+          bookings.find((b) => b.id === bookingId) || viewingBooking;
+        if (targetBooking) {
+          const phone =
+            targetBooking.travelerMobile ||
+            (targetBooking as any).customerMobile ||
+            (targetBooking as any).contactNumber;
+          if (phone) {
+            fetch("/api/whatsapp/send-booking-confirmation", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                booking: targetBooking,
+                recipientPhone: phone,
+                companyName: targetBooking.entityName || "RK Travels",
+              }),
+            })
+              .then(async (res) => {
+                const data = await res.json();
+                if (data.success) {
+                  setFeedback({
+                    type: "success",
+                    message: `Booking #${targetBooking.bookingNumber} confirmed & WhatsApp confirmation sent to ${data.targetPhone || phone}!`,
+                  });
+                  setTimeout(() => setFeedback(null), 3500);
+                }
+              })
+              .catch(console.error);
+          }
+        }
+      }
+
       setFeedback({
         type: "success",
         message: `Booking status updated to ${newStatus}.`,
@@ -2143,11 +2216,112 @@ export default function BookingsPage() {
   };
 
   const handleWhatsAppClick = (b: BookingRecord) => {
-    setFeedback({
-      type: "success",
-      message: `WhatsApp dispatch for Booking #${b.bookingNumber} will be configured later.`,
-    });
-    setTimeout(() => setFeedback(null), 3000);
+    setWhatsAppModalBooking(b);
+    setWhatsAppModalPhone(
+      b.travelerMobile ||
+        (b as any).customerMobile ||
+        (b as any).contactNumber ||
+        ""
+    );
+    if (b.invoiceNumber) {
+      setWhatsAppModalType("invoice");
+    } else if (b.driverName || b.vehicleRegNumber) {
+      setWhatsAppModalType("driver");
+    } else {
+      setWhatsAppModalType("confirmed");
+    }
+    setWhatsAppModalFeedback(null);
+  };
+
+  const handleSendWhatsAppFromModal = async () => {
+    if (!whatsAppModalBooking || !whatsAppModalPhone) {
+      alert("Please provide a valid WhatsApp phone number.");
+      return;
+    }
+    setIsSendingWhatsAppModal(true);
+    setWhatsAppModalFeedback(null);
+    try {
+      let endpoint = "/api/whatsapp/send-booking-confirmation";
+      let payload: any = {
+        booking: whatsAppModalBooking,
+        recipientPhone: whatsAppModalPhone,
+        companyName: whatsAppModalBooking.entityName || "RK Travels",
+      };
+
+      if (whatsAppModalType === "invoice") {
+        endpoint = "/api/whatsapp/send-invoice";
+        const entity =
+          rawEntities.find(
+            (e) =>
+              e.id === whatsAppModalBooking.entityId ||
+              (e.legalName &&
+                e.legalName.toLowerCase() ===
+                  whatsAppModalBooking.entityName?.toLowerCase())
+          ) || rawEntities[0] || {};
+        const comp =
+          rawCompanies.find(
+            (c) =>
+              c.id === whatsAppModalBooking.customerId ||
+              c.legalName === whatsAppModalBooking.customerName ||
+              c.companyName === whatsAppModalBooking.customerName ||
+              c.name === whatsAppModalBooking.customerName
+          ) || {};
+        payload = {
+          booking: whatsAppModalBooking,
+          entityData: entity,
+          companyData: comp,
+          recipientPhone: whatsAppModalPhone,
+        };
+      } else if (whatsAppModalType === "driver") {
+        endpoint = "/api/whatsapp/send-driver-assigned";
+      }
+
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await res.json();
+
+      if (data.imageKitUrl && whatsAppModalBooking.id) {
+        await updateDoc(doc(db, "bookings", whatsAppModalBooking.id), {
+          invoicePdfUrl: data.imageKitUrl,
+          updatedAt: serverTimestamp(),
+        });
+        setBookings((prev) =>
+          prev.map((b) =>
+            b.id === whatsAppModalBooking.id
+              ? { ...b, invoicePdfUrl: data.imageKitUrl }
+              : b
+          )
+        );
+      }
+
+      if (data.success) {
+        setWhatsAppModalFeedback({
+          type: "success",
+          message: `WhatsApp message successfully dispatched to ${data.targetPhone || whatsAppModalPhone}!`,
+        });
+        setTimeout(() => {
+          setWhatsAppModalBooking(null);
+        }, 2200);
+      } else {
+        setWhatsAppModalFeedback({
+          type: "info",
+          message:
+            data.error || "WhatsApp Cloud API notification could not be sent.",
+          waMeUrl: data.waMeUrl,
+        });
+      }
+    } catch (err: any) {
+      setWhatsAppModalFeedback({
+        type: "error",
+        message: err.message || "Failed to dispatch WhatsApp message.",
+      });
+    } finally {
+      setIsSendingWhatsAppModal(false);
+    }
   };
 
   // -------------------------------------------------------------------------
@@ -2308,6 +2482,7 @@ export default function BookingsPage() {
               options={[
                 { value: "all", label: "All Trip Statuses" },
                 { value: "New", label: "New" },
+                { value: "Confirmed", label: "Confirmed" },
                 { value: "Trip In Progress", label: "Trip In Progress" },
                 { value: "Trip Completed", label: "Trip Completed" },
                 { value: "Invoice Generated", label: "Invoice Generated" },
@@ -2519,13 +2694,15 @@ export default function BookingsPage() {
                           className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-medium border ${
                             b.bookingStatus === "New"
                               ? "bg-sky-50 text-sky-700 border-sky-200"
+                              : b.bookingStatus === "Confirmed"
+                              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                               : b.bookingStatus === "Trip In Progress"
                               ? "bg-amber-50 text-amber-700 border-amber-200"
                               : b.bookingStatus === "Trip Completed"
                               ? "bg-purple-50 text-purple-700 border-purple-200"
                               : b.bookingStatus === "Invoice Generated"
                               ? "bg-indigo-50 text-indigo-700 border-indigo-200"
-                              : "bg-emerald-50 text-emerald-700 border-emerald-200"
+                              : "bg-teal-50 text-teal-700 border-teal-200"
                           }`}
                         >
                           {b.bookingStatus}
@@ -3958,6 +4135,7 @@ export default function BookingsPage() {
                   <SearchableSelect
                     options={[
                       { value: "New", label: "New" },
+                      { value: "Confirmed", label: "Confirmed" },
                       { value: "Trip In Progress", label: "Trip In Progress" },
                       { value: "Trip Completed", label: "Trip Completed" },
                       { value: "Invoice Generated", label: "Invoice Generated" },
@@ -4077,6 +4255,7 @@ export default function BookingsPage() {
                 {(
                   [
                     "New",
+                    "Confirmed",
                     "Trip In Progress",
                     "Trip Completed",
                     "Invoice Generated",
@@ -4765,6 +4944,21 @@ export default function BookingsPage() {
           }
         }}
         isGenerating={isAllocatingInvoice}
+        onInvoicePdfUploaded={async (bookingId: string, url: string) => {
+          try {
+            await updateDoc(doc(db, "bookings", bookingId), {
+              invoicePdfUrl: url,
+              updatedAt: serverTimestamp(),
+            });
+            setBookings((prev) =>
+              prev.map((b) =>
+                b.id === bookingId ? { ...b, invoicePdfUrl: url } : b
+              )
+            );
+          } catch (err) {
+            console.error("Error saving invoicePdfUrl to Firestore:", err);
+          }
+        }}
       />
 
       {/* ===================================================================== */}
@@ -4932,6 +5126,328 @@ export default function BookingsPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* ===================================================================== */}
+      {/* WHATSAPP CLOUD API QUICK DISPATCH MODAL */}
+      {/* ===================================================================== */}
+      {whatsAppModalBooking && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-3 animate-in fade-in-50 duration-150 select-text">
+          <div className="w-full max-w-lg bg-white rounded-[8px] shadow-2xl border border-slate-200 overflow-hidden animate-in zoom-in-95 duration-150">
+            {/* Modal Header */}
+            <div className="px-4 py-3 bg-slate-900 text-white flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded-[5px] bg-emerald-600 text-white flex items-center justify-center">
+                  <WhatsAppIcon className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-xs font-semibold">
+                    Send WhatsApp Notification
+                  </h3>
+                  <p className="text-[10px] text-slate-400">
+                    Booking #{whatsAppModalBooking.bookingNumber} &bull;{" "}
+                    {whatsAppModalBooking.travelerName ||
+                      whatsAppModalBooking.customerName}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setWhatsAppModalBooking(null)}
+                className="w-6 h-6 flex items-center justify-center rounded text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Modal Content */}
+            <div className="p-4 space-y-3.5 text-xs">
+              {/* Message Template Type Selector */}
+              <div>
+                <label className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider block mb-1.5">
+                  Select WhatsApp Notification Template
+                </label>
+                <div className="grid grid-cols-3 gap-1.5 p-1 bg-slate-100 rounded-[6px] border border-slate-200">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWhatsAppModalType("invoice");
+                      setWhatsAppModalFeedback(null);
+                    }}
+                    className={`py-1.5 px-2 rounded-[5px] text-[11px] font-medium transition cursor-pointer text-center ${
+                      whatsAppModalType === "invoice"
+                        ? "bg-white text-emerald-700 shadow-xs border border-slate-200 font-semibold"
+                        : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    🧾 Trip Invoice
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWhatsAppModalType("confirmed");
+                      setWhatsAppModalFeedback(null);
+                    }}
+                    className={`py-1.5 px-2 rounded-[5px] text-[11px] font-medium transition cursor-pointer text-center ${
+                      whatsAppModalType === "confirmed"
+                        ? "bg-white text-emerald-700 shadow-xs border border-slate-200 font-semibold"
+                        : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    🎉 Confirmed
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setWhatsAppModalType("driver");
+                      setWhatsAppModalFeedback(null);
+                    }}
+                    className={`py-1.5 px-2 rounded-[5px] text-[11px] font-medium transition cursor-pointer text-center ${
+                      whatsAppModalType === "driver"
+                        ? "bg-white text-emerald-700 shadow-xs border border-slate-200 font-semibold"
+                        : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    🚖 Driver Assigned
+                  </button>
+                </div>
+              </div>
+
+              {/* Template Live Preview Box */}
+              <div className="bg-[#f0fdf4]/70 border border-emerald-200 rounded-[6px] p-3 text-[11.5px] leading-relaxed text-slate-800 space-y-1.5 font-sans">
+                {whatsAppModalType === "invoice" && (
+                  <>
+                    <p className="font-semibold text-emerald-900">
+                      Hello{" "}
+                      {whatsAppModalBooking.travelerName ||
+                        whatsAppModalBooking.customerName ||
+                        "Customer"}
+                      ,
+                    </p>
+                    <p>Thank you for choosing RK Travels! 🚖</p>
+                    <p>Your trip invoice has been generated successfully.</p>
+                    <div className="bg-white/80 p-2 rounded border border-emerald-100 space-y-0.5 text-[11px]">
+                      <div>
+                        🧾 Invoice Number:{" "}
+                        <strong>
+                          {whatsAppModalBooking.invoiceNumber ||
+                            `#${whatsAppModalBooking.bookingNumber}`}
+                        </strong>
+                      </div>
+                      <div>
+                        📅 Invoice Date:{" "}
+                        {whatsAppModalBooking.invoiceDate?.split("T")[0] ||
+                          whatsAppModalBooking.startDate}
+                      </div>
+                      <div>
+                        📍 Route: {whatsAppModalBooking.fromLocation} &rarr;{" "}
+                        {whatsAppModalBooking.toLocation}
+                      </div>
+                      <div>
+                        💰 Total Amount:{" "}
+                        <strong className="text-[#f16623]">
+                          ₹
+                          {Number(
+                            whatsAppModalBooking.netAmount ??
+                              whatsAppModalBooking.grossAmount ??
+                              0
+                          ).toLocaleString("en-IN")}
+                        </strong>
+                      </div>
+                      <div>
+                        💳 Payment Status:{" "}
+                        <strong>
+                          {whatsAppModalBooking.paymentStatus?.toUpperCase() ||
+                            "PAID"}
+                        </strong>
+                      </div>
+                    </div>
+                    <p className="text-[11px] text-slate-600">
+                      Please find your invoice attached as a PDF.
+                    </p>
+                    <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white text-emerald-700 rounded border border-emerald-300 text-[10px] font-semibold">
+                      <span>🔗 View Invoice</span>
+                      <span className="text-slate-400 font-normal">
+                        (ImageKit URL)
+                      </span>
+                    </div>
+                  </>
+                )}
+
+                {whatsAppModalType === "confirmed" && (
+                  <>
+                    <p className="font-bold text-emerald-900">
+                      🎉 Booking Confirmed!
+                    </p>
+                    <p>
+                      Dear{" "}
+                      <strong>
+                        {whatsAppModalBooking.travelerName ||
+                          whatsAppModalBooking.customerName ||
+                          "Customer"}
+                      </strong>
+                      ,
+                    </p>
+                    <p>
+                      Your travel booking has been successfully confirmed! 🚖
+                    </p>
+                    <div className="bg-white/80 p-2 rounded border border-emerald-100 space-y-0.5 text-[11px]">
+                      <div>
+                        📅 Pickup Date: {whatsAppModalBooking.startDate}
+                      </div>
+                      <div>⏰ Pickup Time: {whatsAppModalBooking.startTime}</div>
+                      <div>
+                        📍 From Location: {whatsAppModalBooking.fromLocation}
+                      </div>
+                      <div>📍 To Location: {whatsAppModalBooking.toLocation}</div>
+                    </div>
+                    <p className="text-[11px] text-slate-600">
+                      Thank you for choosing{" "}
+                      <strong>
+                        {whatsAppModalBooking.entityName || "RK Travels"}
+                      </strong>
+                      . Have a safe and pleasant journey! 😊
+                    </p>
+                  </>
+                )}
+
+                {whatsAppModalType === "driver" && (
+                  <>
+                    <p className="font-bold text-emerald-900">
+                      🚖 Driver &amp; Vehicle Assigned!
+                    </p>
+                    <p>
+                      Dear{" "}
+                      <strong>
+                        {whatsAppModalBooking.travelerName ||
+                          whatsAppModalBooking.customerName ||
+                          "Customer"}
+                      </strong>
+                      ,
+                    </p>
+                    <p>
+                      Your trip arrangements are ready! Your driver and vehicle
+                      have been successfully assigned.
+                    </p>
+                    <div className="bg-white/80 p-2 rounded border border-emerald-100 space-y-0.5 text-[11px]">
+                      <div>
+                        📅 Pickup Date: {whatsAppModalBooking.startDate}
+                      </div>
+                      <div>⏰ Pickup Time: {whatsAppModalBooking.startTime}</div>
+                      <div>
+                        🚘 Vehicle:{" "}
+                        {whatsAppModalBooking.vehicleCategory || "Sedan"} (
+                        {whatsAppModalBooking.vehicleRegNumber || "Assigned"})
+                      </div>
+                      <div>
+                        👨‍✈️ Driver:{" "}
+                        <strong>
+                          {whatsAppModalBooking.driverName || "Driver Assigned"}
+                        </strong>
+                      </div>
+                      <div>
+                        📞 Contact:{" "}
+                        <strong>
+                          {whatsAppModalBooking.driverMobile || "Pending"}
+                        </strong>
+                      </div>
+                    </div>
+                    <p className="text-[11px] text-slate-600">
+                      Thank you for choosing{" "}
+                      <strong>
+                        {whatsAppModalBooking.entityName || "RK Travels"}
+                      </strong>
+                      . Have a safe journey! 😊
+                    </p>
+                  </>
+                )}
+              </div>
+
+              {/* Recipient Phone Input */}
+              <div className="space-y-1">
+                <label className="text-[10px] font-medium text-slate-600 uppercase tracking-wider block">
+                  CUSTOMER WHATSAPP NUMBER *
+                </label>
+                <input
+                  type="tel"
+                  required
+                  placeholder="e.g. 9856985698 or 919856985698"
+                  value={whatsAppModalPhone}
+                  onChange={(e) => setWhatsAppModalPhone(e.target.value)}
+                  className="w-full h-[34px] px-2.5 text-xs bg-white border border-slate-200 rounded-[6px] text-slate-900 focus:outline-none focus:border-emerald-600 font-mono"
+                />
+                <span className="text-[10px] text-slate-400 block">
+                  Defaults to customer mobile. Prepend 91 or 10 digits accepted.
+                </span>
+              </div>
+
+              {/* Feedback Alert */}
+              {whatsAppModalFeedback && (
+                <div
+                  className={`p-2.5 rounded-[6px] text-xs border ${
+                    whatsAppModalFeedback.type === "success"
+                      ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+                      : whatsAppModalFeedback.type === "error"
+                      ? "bg-rose-50 text-rose-800 border-rose-200"
+                      : "bg-amber-50 text-amber-800 border-amber-200"
+                  }`}
+                >
+                  <p className="leading-snug">
+                    {whatsAppModalFeedback.message}
+                  </p>
+                  {whatsAppModalFeedback.waMeUrl && (
+                    <div className="mt-2 pt-2 border-t border-amber-200/60 flex items-center justify-between">
+                      <span className="text-[10px] text-amber-700">
+                        Direct web delivery fallback:
+                      </span>
+                      <a
+                        href={whatsAppModalFeedback.waMeUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-[11px] font-medium transition cursor-pointer"
+                      >
+                        <WhatsAppIcon className="w-3 h-3" />
+                        <span>Open in WhatsApp Web</span>
+                      </a>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Modal Actions */}
+              <div className="pt-2 flex items-center justify-end gap-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={() => setWhatsAppModalBooking(null)}
+                  disabled={isSendingWhatsAppModal}
+                  className="h-[34px] px-3.5 rounded-[6px] border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-normal transition cursor-pointer"
+                >
+                  Close
+                </button>
+                <button
+                  type="button"
+                  disabled={isSendingWhatsAppModal || !whatsAppModalPhone}
+                  onClick={handleSendWhatsAppFromModal}
+                  className="h-[34px] px-4 rounded-[6px] bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium transition flex items-center gap-1.5 cursor-pointer shadow-xs shadow-emerald-600/25 disabled:opacity-50"
+                >
+                  {isSendingWhatsAppModal ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>Dispatching WhatsApp...</span>
+                    </>
+                  ) : (
+                    <>
+                      <WhatsAppIcon className="w-3.5 h-3.5" />
+                      <span>Send WhatsApp Notification</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

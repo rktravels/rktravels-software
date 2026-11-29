@@ -138,7 +138,7 @@ export interface EntityFullRecord {
 
 const ITEMS_PER_PAGE = 24;
 
-export const INDIAN_STATES = [
+const INDIAN_STATES = [
   { code: "01", name: "Jammu and Kashmir" },
   { code: "02", name: "Himachal Pradesh" },
   { code: "03", name: "Punjab" },

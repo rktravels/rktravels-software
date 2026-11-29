@@ -42,13 +42,13 @@ import { SearchableSelect } from "@/components/SearchableSelect";
 // ==========================================
 // ALL-INDIA 28 STATES & 8 UNION TERRITORIES
 // ==========================================
-export interface StateMaster {
+interface StateMaster {
   name: string;
   code: string;
   cities: string[];
 }
 
-export const ALL_INDIA_STATES_DATA: StateMaster[] = [
+const ALL_INDIA_STATES_DATA: StateMaster[] = [
   {
     name: "Telangana",
     code: "TS",
@@ -556,7 +556,7 @@ export const ALL_INDIA_STATES_DATA: StateMaster[] = [
   },
 ];
 
-export interface LocationItem {
+interface LocationItem {
   id: string;
   name: string; // Location / City Name
   cityName?: string; // fallback alias
@@ -569,7 +569,7 @@ export interface LocationItem {
 }
 
 // Generate the Excel/CSV file with exact columns: Name, State, State Code, Status
-export function generateAllIndiaLocationsCSV(): string {
+function generateAllIndiaLocationsCSV(): string {
   const headers = ["Name", "State", "State Code", "Status"];
   const rows: string[][] = [];
 
@@ -593,7 +593,7 @@ export function generateAllIndiaLocationsCSV(): string {
 }
 
 // Flattened list of all-India locations
-export function getAllIndiaFlattenedLocations(): Partial<LocationItem>[] {
+function getAllIndiaFlattenedLocations(): Partial<LocationItem>[] {
   const items: Partial<LocationItem>[] = [];
   ALL_INDIA_STATES_DATA.forEach((st) => {
     st.cities.forEach((cityName) => {

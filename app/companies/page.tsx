@@ -53,7 +53,7 @@ import { OffCanvas } from "@/components/OffCanvas";
 import { SearchableSelect } from "@/components/SearchableSelect";
 
 // Indian States & State Codes
-export const INDIAN_STATES = [
+const INDIAN_STATES = [
   { code: "TS", name: "Telangana" },
   { code: "AP", name: "Andhra Pradesh" },
   { code: "KA", name: "Karnataka" },
