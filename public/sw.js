@@ -1,13 +1,14 @@
 // RK Travels - Progressive Web App Service Worker
 // Automatically updates when new deployments occur and ensures freshness
 
-const CACHE_VERSION = 'rktravels-v1.0.1';
+const CACHE_VERSION = 'rktravels-v1.0.3';
 const CACHE_NAME = `rktravels-cache-${CACHE_VERSION}`;
 
 // Essential static assets to pre-cache on install
 const PRECACHE_ASSETS = [
   '/login',
   '/manifest.json',
+  '/logo.png',
   '/icon-192x192.png',
   '/icon-512x512.png',
   '/icon-maskable-512x512.png',
@@ -51,7 +52,7 @@ self.addEventListener('message', (event) => {
   }
 });
 
-// 4. Fetch Event: Network-First for HTML/pages, Stale-While-Revalidate for static assets
+// 4. Fetch Event: Network-First for HTML/pages & JS code bundles to prevent hydration mismatches
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
@@ -61,9 +62,10 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Bypass service worker caching for API calls, Firebase, and auth endpoints
+  // Bypass service worker caching for API calls, Firebase, ImageKit, and hot-module reload
   if (
     url.pathname.startsWith('/api/') ||
+    url.pathname.includes('/_next/webpack-hmr') ||
     url.hostname.includes('firebase') ||
     url.hostname.includes('googleapis') ||
     url.hostname.includes('imagekit.io')
@@ -71,9 +73,13 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Strategy A: HTML navigation requests (pages) -> NETWORK FIRST
-  // Ensures new deployments are immediately shown to users when online
-  if (request.mode === 'navigate') {
+  // Strategy A: HTML navigation requests (pages) & JavaScript code bundles -> NETWORK FIRST
+  // Crucial: Always fetches the freshest code when online so server HTML and client JS always match
+  if (
+    request.mode === 'navigate' ||
+    url.pathname.startsWith('/_next/') ||
+    url.pathname.endsWith('.js')
+  ) {
     event.respondWith(
       fetch(request)
         .then((networkResponse) => {
@@ -89,18 +95,16 @@ self.addEventListener('fetch', (event) => {
           // If offline, serve from cache
           return caches.match(request).then((cachedResponse) => {
             if (cachedResponse) return cachedResponse;
-            return caches.match('/login');
+            if (request.mode === 'navigate') return caches.match('/login');
+            return new Response('', { status: 408, headers: { 'Content-Type': 'text/plain' } });
           });
         })
     );
     return;
   }
 
-  // Strategy B: Static assets (Next.js bundles, images, icons, CSS) -> STALE-WHILE-REVALIDATE
-  if (
-    url.pathname.startsWith('/_next/static/') ||
-    url.pathname.match(/\.(png|jpg|jpeg|svg|gif|webp|ico|woff|woff2|ttf|css|js)$/)
-  ) {
+  // Strategy B: Static media assets (images, icons, fonts) -> Cache First / Stale-While-Revalidate
+  if (url.pathname.match(/\.(png|jpg|jpeg|svg|gif|webp|ico|woff|woff2|ttf|css)$/)) {
     event.respondWith(
       caches.match(request).then((cachedResponse) => {
         const fetchPromise = fetch(request)

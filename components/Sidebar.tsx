@@ -98,27 +98,18 @@ export function Sidebar({ mobileOpen = false, onCloseMobile }: SidebarProps) {
       >
         {/* Brand / Logo Section */}
         <div className="h-14 px-4 flex items-center justify-between border-b border-slate-100 shrink-0">
-          <Link href="/dashboard" className="flex items-center gap-2.5 group">
-            <div className="w-[34px] h-[34px] max-h-[34px] rounded-[6px] bg-[#f16623] flex items-center justify-center text-white font-medium text-sm shadow-xs shadow-[#f16623]/25 group-hover:scale-105 transition-transform">
-              RK
-            </div>
-            <div className="flex flex-col">
-              <div className="flex items-center gap-1">
-                <span className="font-medium text-base tracking-tight text-slate-900 leading-none">
-                  RK<span className="text-[#f16623]">Travels</span>
-                </span>
-                <span className="w-1.5 h-1.5 rounded-[2px] bg-[#f16623]"></span>
-              </div>
-              <span className="text-[10px] text-slate-400 font-normal tracking-tight">
-                powered by GamaNext
-              </span>
-            </div>
+          <Link href="/dashboard" className="flex items-center transition hover:opacity-90">
+            <img
+              src="/logo.png"
+              alt="RK Travels"
+              className="h-8 max-h-[34px] w-auto object-contain"
+            />
           </Link>
 
           {/* Close button for mobile */}
           <button
             onClick={onCloseMobile}
-            className="lg:hidden h-[34px] max-h-[34px] w-[34px] flex items-center justify-center rounded-[6px] text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition"
+            className="lg:hidden h-[34px] max-h-[34px] w-[34px] flex items-center justify-center rounded-[6px] text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition cursor-pointer"
             aria-label="Close menu"
           >
             <X className="w-4 h-4" />

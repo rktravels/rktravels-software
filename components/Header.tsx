@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Link from "next/link";
 import {
   Menu,
   ChevronDown,
@@ -47,18 +48,35 @@ export function Header({ onOpenMobile }: HeaderProps) {
     (mounted && user?.role === "admin" ? "Admin" : "Staff");
 
   return (
-    <header className="sticky top-0 z-30 h-14 bg-white/95 backdrop-blur-xs border-b border-slate-200/80 px-4 sm:px-6 flex items-center justify-between">
-      {/* Mobile Menu Toggle & Brand title for small screens */}
-      <div className="flex items-center gap-3">
+    <header
+      suppressHydrationWarning
+      className="sticky top-0 z-30 h-14 bg-white/95 backdrop-blur-xs border-b border-slate-200/80 px-4 sm:px-6 flex items-center justify-between"
+    >
+      {/* Mobile Menu Toggle & Brand Logo */}
+      <div className="flex items-center gap-2.5 sm:gap-3" suppressHydrationWarning>
         <button
           onClick={onOpenMobile}
           type="button"
-          className="lg:hidden h-[34px] max-h-[34px] w-[34px] rounded-[6px] text-slate-500 hover:text-slate-800 hover:bg-slate-100 flex items-center justify-center transition"
+          className="lg:hidden h-[34px] max-h-[34px] w-[34px] rounded-[6px] text-slate-500 hover:text-slate-800 hover:bg-slate-100 flex items-center justify-center transition shrink-0 cursor-pointer"
           aria-label="Open sidebar"
         >
           <Menu className="w-4 h-4" />
         </button>
 
+        {/* Mobile Header Logo (Visible on mobile/tablet, hidden on desktop where sidebar already displays logo) */}
+        <Link
+          href="/dashboard"
+          className="flex lg:hidden items-center gap-2 transition hover:opacity-90 shrink-0"
+          title="RK Travels Dashboard"
+        >
+          <img
+            src="/logo.png"
+            alt="RK Travels"
+            className="h-7 sm:h-8 max-h-[34px] w-auto object-contain"
+          />
+        </Link>
+
+        {/* System Online Status Indicator */}
         <div className="hidden sm:flex items-center gap-2 text-xs text-slate-400 font-normal">
           <span className="w-1.5 h-1.5 rounded-[2px] bg-emerald-500 animate-pulse"></span>
           <span>System Online</span>
