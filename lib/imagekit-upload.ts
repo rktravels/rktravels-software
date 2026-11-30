@@ -20,7 +20,7 @@ export async function uploadInvoicePdfToImageKit(
   const privateKey =
     process.env.IMAGEKIT_PRIVATE_KEY || "private_WO7Ad0iA82l0GPTyWu/ABqSGYHo=";
   const urlEndpoint = (
-    process.env.IMAGEKIT_URL_ENDPOINT || "https://ik.imagekit.io/o3ycj4srnb"
+    process.env.IMAGEKIT_URL_ENDPOINT || "https://ik.imagekit.io/rktravels"
   ).replace(/\/$/, "");
 
   if (!privateKey) {
@@ -33,18 +33,18 @@ export async function uploadInvoicePdfToImageKit(
   const folder = "/invoices/rktravels";
 
   const base64File = pdfBuffer.toString("base64");
-
-  const formData = new FormData();
-  formData.append("file", base64File);
-  formData.append("fileName", fileName);
-  formData.append("folder", folder);
-  formData.append("useUniqueFileName", "false"); // Overwrite/maintain stable URL on re-generation
-  formData.append("isPrivateFile", "false");
-  formData.append("tags", `invoice,rktravels,${invoiceNumber || safeId}`);
-
   const authHeader = `Basic ${Buffer.from(`${privateKey}:`).toString("base64")}`;
 
   try {
+    // 1. Primary upload with .pdf extension
+    const formData = new FormData();
+    formData.append("file", base64File);
+    formData.append("fileName", fileName);
+    formData.append("folder", folder);
+    formData.append("useUniqueFileName", "false"); // Overwrite/maintain stable URL on re-generation
+    formData.append("isPrivateFile", "false");
+    formData.append("tags", `invoice,rktravels,${invoiceNumber || safeId}`);
+
     const res = await fetch("https://upload.imagekit.io/api/v1/files/upload", {
       method: "POST",
       headers: {
@@ -59,6 +59,24 @@ export async function uploadInvoicePdfToImageKit(
       data = JSON.parse(resText);
     } catch {
       data = { message: resText.slice(0, 200) || "Invalid response from ImageKit server" };
+    }
+
+    // 2. Secondary upload without extension for naked URL compatibility (e.g. /invoices/rktravels/bookingid)
+    try {
+      const formNoExt = new FormData();
+      formNoExt.append("file", base64File);
+      formNoExt.append("fileName", safeId);
+      formNoExt.append("folder", folder);
+      formNoExt.append("useUniqueFileName", "false");
+      formNoExt.append("isPrivateFile", "false");
+      formNoExt.append("tags", `invoice,rktravels,${invoiceNumber || safeId}`);
+      await fetch("https://upload.imagekit.io/api/v1/files/upload", {
+        method: "POST",
+        headers: { Authorization: authHeader },
+        body: formNoExt,
+      });
+    } catch (secErr) {
+      console.warn("ImageKit secondary no-ext upload warning:", secErr);
     }
 
     if (!res.ok) {

@@ -15,7 +15,13 @@ export const runtime = "nodejs";
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { booking, entityData = {}, companyData = {}, recipientPhone } = body;
+    const {
+      booking,
+      entityData = {},
+      companyData = {},
+      recipientPhone,
+      includeSignature = true,
+    } = body;
 
     if (!booking) {
       return NextResponse.json(
@@ -48,6 +54,7 @@ export async function POST(req: NextRequest) {
       booking,
       entityData,
       companyData,
+      includeSignature: Boolean(includeSignature ?? booking.isClosed ?? true),
     });
 
     // 2. Upload to ImageKit storage at /invoices/rktravels/
@@ -125,9 +132,9 @@ export async function POST(req: NextRequest) {
       },
     ];
 
-    // Add button parameter if template has dynamic url button
-    // The button url on template is usually configured with dynamic suffix: https://ik.imagekit.io/o3ycj4srnb/invoices/rktravels/{{1}}
-    // so parameter text is booking.id or booking.id.pdf
+    // Add button parameter for template dynamic URL button
+    // Both safeBookingId and safeBookingId.pdf are uploaded to ImageKit for full compatibility
+    const safeBookingId = (booking.id || "invoice").replace(/[^a-zA-Z0-9_-]/g, "_");
     templateComponents.push({
       type: "button",
       sub_type: "url",
@@ -135,7 +142,7 @@ export async function POST(req: NextRequest) {
       parameters: [
         {
           type: "text",
-          text: `${booking.id || "invoice"}.pdf`,
+          text: safeBookingId,
         },
       ],
     });

@@ -5,6 +5,7 @@ export interface InvoicePdfParams {
   booking: any;
   entityData?: any;
   companyData?: any;
+  includeSignature?: boolean;
 }
 
 function formatInvoiceDate(d?: any): string {
@@ -83,7 +84,11 @@ export function buildInvoiceHtml({
   booking,
   entityData = {},
   companyData = {},
+  includeSignature,
 }: InvoicePdfParams): string {
+  const shouldShowSignature = Boolean(
+    includeSignature !== undefined ? includeSignature : booking?.isClosed
+  );
   const supplierName =
     entityData?.legalName ||
     entityData?.entityName ||
@@ -806,7 +811,11 @@ export function buildInvoiceHtml({
       <div class="sig-col">
         <div class="for-supplier">For ${supplierName}</div>
         <div class="stamp-container">
-          <!-- Circular Blue Stamp Seal -->
+          ${
+            shouldShowSignature
+              ? entityData?.signatureUrl
+                ? `<img src="${entityData.signatureUrl}" alt="Authorised Stamp / Signature" style="max-height: 70px; max-width: 140px; object-fit: contain;" />`
+                : `<!-- Circular Blue Stamp Seal -->
           <svg width="70" height="70" viewBox="0 0 100 100">
             <circle cx="50" cy="50" r="46" fill="none" stroke="#1d4ed8" stroke-width="2.5" />
             <circle cx="50" cy="50" r="41" fill="none" stroke="#1d4ed8" stroke-width="1.2" />
@@ -821,7 +830,9 @@ export function buildInvoiceHtml({
             <path d="M 28 54 Q 38 42, 52 46 T 72 48 M 42 38 Q 48 58, 54 62 Q 60 52, 68 56" fill="none" stroke="#1d4ed8" stroke-width="1.8" stroke-linecap="round" />
             <circle cx="20" cy="50" r="1.5" fill="#1d4ed8" />
             <circle cx="80" cy="50" r="1.5" fill="#1d4ed8" />
-          </svg>
+          </svg>`
+              : `<!-- Signature omitted until closed by Super Admin -->`
+          }
         </div>
         <div class="sig-line">Authorised Signatory</div>
       </div>

@@ -32,7 +32,12 @@ export async function POST(req: NextRequest) {
     }
 
     // 1. Generate the exact pixel-perfect PDF attachment matching Image 2
-    const pdfBuffer = await generateInvoicePdf({ booking, entityData, companyData });
+    const pdfBuffer = await generateInvoicePdf({
+      booking,
+      entityData,
+      companyData,
+      includeSignature: Boolean(body.includeSignature ?? booking.isClosed),
+    });
     const invoiceNo = booking.invoiceNumber || "INV20261102";
     const filename = `Invoice_${invoiceNo}.pdf`;
 

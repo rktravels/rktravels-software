@@ -70,6 +70,7 @@ import { ALL_INDIA_STATES_DATA } from "@/lib/locations-data";
 import { TaxInvoiceModal } from "@/components/TaxInvoiceModal";
 import TripSheetModal from "@/components/TripSheetModal";
 import { generateNextInvoiceNumber } from "@/lib/invoice-utils";
+import { useAuth } from "@/context/AuthContext";
 
 // --- Types & Data Models ---
 
@@ -220,6 +221,11 @@ export interface BookingRecord {
   paymentStatus: PaymentStatus;
   paymentHistory: PaymentHistoryItem[];
 
+  // Close Booking & Signature Status
+  isClosed?: boolean;
+  closedAt?: any;
+  closedBy?: string;
+
   createdAt?: any;
   updatedAt?: any;
 }
@@ -230,6 +236,10 @@ const ALL_CITIES_LIST: string[] = Array.from(
 ).sort();
 
 export default function BookingsPage() {
+  const { user } = useAuth();
+  const isSuperAdmin = user?.role === "admin";
+  const [isClosingBooking, setIsClosingBooking] = useState(false);
+
   const [isOffCanvasOpen, setIsOffCanvasOpen] = useState(false);
   const [editingBookingId, setEditingBookingId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<
@@ -1742,8 +1752,12 @@ export default function BookingsPage() {
             .catch(console.error);
         }
 
-        // 2. Auto-dispatch WhatsApp Driver & Vehicle Assigned notification once trip sheet is prepared
-        if (finalTravelerMobile && (selectedDriverName || selectedVehicleReg)) {
+        // 2. Auto-dispatch WhatsApp Driver & Vehicle Assigned notification ONLY if BOTH driver AND vehicle are assigned
+        const hasBothDriverAndVehicle = Boolean(
+          (selectedDriverName || selectedDriverId) &&
+          (selectedVehicleReg || selectedVehicleName || selectedVehicleId)
+        );
+        if (finalTravelerMobile && hasBothDriverAndVehicle) {
           fetch("/api/whatsapp/send-driver-assigned", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -1919,27 +1933,6 @@ export default function BookingsPage() {
           .catch(console.error);
       }
 
-      // 2. Auto-dispatch WhatsApp Driver & Vehicle Assigned notification once trip sheet is prepared
-      if (finalTravelerMobile && (selectedDriverName || selectedVehicleReg)) {
-        fetch("/api/whatsapp/send-driver-assigned", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            booking: serializeBookingForApi(savedBookingItem),
-            recipientPhone: finalTravelerMobile,
-            companyName: selectedEntityName || "RK Travels",
-          }),
-        })
-          .then(async (res) => {
-            const text = await res.text();
-            try {
-              const d = JSON.parse(text);
-              if (d.success) console.log("Driver & Vehicle WhatsApp auto-dispatched");
-            } catch {}
-          })
-          .catch(console.error);
-      }
-
       setFeedback({
         type: "success",
         message: `Booking ${bookingNumber} created successfully! Trip sheet generated.`,
@@ -1991,80 +1984,173 @@ export default function BookingsPage() {
       if (viewingBooking && viewingBooking.id === bookingItem.id) {
         setViewingBooking(updatedRecord);
       }
+      setBookings((prev) =>
+        prev.map((b) => (b.id === bookingItem.id ? updatedRecord : b))
+      );
 
-      // 3. Auto-dispatch WhatsApp Invoice notification once invoice is prepared
+      setFeedback({
+        type: "success",
+        message: `Invoice #${nextInvNum} generated successfully (draft without signature).`,
+      });
+      setTimeout(() => setFeedback(null), 3500);
+
+      return nextInvNum;
+    } catch (err: any) {
+      console.error("Error generating invoice:", err);
+      setFeedback({
+        type: "error",
+        message: err.message || "Failed to generate invoice.",
+      });
+      setTimeout(() => setFeedback(null), 4000);
+    } finally {
+      setIsAllocatingInvoice(false);
+    }
+  };
+
+  // -------------------------------------------------------------------------
+  // Close Booking - STRICTLY SUPER ADMIN ONLY
+  // Attaches authorized signature & stamp to the invoice, finalizes status,
+  // generates & stores signed PDF on ImageKit, and delivers WhatsApp invoice.
+  // -------------------------------------------------------------------------
+  const handleCloseBooking = async (bookingItem: BookingRecord) => {
+    if (!isSuperAdmin) {
+      alert("Permission Denied: Only Super Admin can close a booking.");
+      return;
+    }
+
+    if (bookingItem.isClosed) {
+      alert(`Booking #${bookingItem.bookingNumber} is already closed.`);
+      return;
+    }
+
+    const confirmClose = window.confirm(
+      `Close Booking #${bookingItem.bookingNumber}?\n\nThis will:\n1. Attach authorized stamp & signature to the Tax Invoice.\n2. Finalize booking status to 'Trip Completed'.\n3. Generate & store official signed PDF on ImageKit.\n4. Deliver official Tax Invoice to customer via WhatsApp with View Invoice button.`
+    );
+    if (!confirmClose) return;
+
+    setIsClosingBooking(true);
+    setFeedback({
+      type: "success",
+      message: `Closing booking #${bookingItem.bookingNumber} and generating signed Tax Invoice...`,
+    });
+
+    try {
+      // 1. Ensure invoice number is allocated
+      let invNo = bookingItem.invoiceNumber;
+      let invDate = bookingItem.invoiceDate || new Date().toISOString();
+      if (!invNo) {
+        invNo = generateNextInvoiceNumber(bookings, new Date());
+      }
+
+      const closedRecord: BookingRecord = {
+        ...bookingItem,
+        invoiceNumber: invNo,
+        invoiceDate: invDate,
+        isClosed: true,
+        closedAt: new Date().toISOString(),
+        closedBy: user?.name || "Super Admin",
+        bookingStatus: "Trip Completed",
+      };
+
+      // 2. Prepare entity & company data
+      const entity =
+        rawEntities.find(
+          (e) =>
+            e.id === bookingItem.entityId ||
+            (e.legalName &&
+              e.legalName.toLowerCase() ===
+                bookingItem.entityName?.toLowerCase())
+        ) || rawEntities[0] || {};
+
+      const comp =
+        rawCompanies.find(
+          (c) =>
+            c.id === bookingItem.customerId ||
+            c.legalName === bookingItem.customerName ||
+            c.companyName === bookingItem.customerName ||
+            c.name === bookingItem.customerName
+        ) || {};
+
       const invoicePhone =
-        updatedRecord.travelerMobile ||
-        (updatedRecord as any).customerMobile ||
-        (updatedRecord as any).contactNumber;
+        bookingItem.travelerMobile ||
+        (bookingItem as any).customerMobile ||
+        (bookingItem as any).contactNumber ||
+        comp?.phone ||
+        comp?.mobileNumber ||
+        "";
 
+      // 3. Dispatch official WhatsApp invoice notification with signature attached
+      let imageKitUrl = "";
       if (invoicePhone) {
-        const entity =
-          rawEntities.find(
-            (e) =>
-              e.id === updatedRecord.entityId ||
-              (e.legalName &&
-                e.legalName.toLowerCase() ===
-                  updatedRecord.entityName?.toLowerCase())
-          ) || rawEntities[0] || {};
-        const comp =
-          rawCompanies.find(
-            (c) =>
-              c.id === updatedRecord.customerId ||
-              c.legalName === updatedRecord.customerName ||
-              c.companyName === updatedRecord.customerName
-          ) || {};
+        try {
+          const res = await fetch("/api/whatsapp/send-invoice", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              booking: serializeBookingForApi(closedRecord),
+              entityData: entity,
+              companyData: comp,
+              recipientPhone: invoicePhone,
+              includeSignature: true,
+            }),
+          });
+          const text = await res.text();
+          let data: any = {};
+          try {
+            data = JSON.parse(text);
+          } catch {
+            data = { success: false, error: text.slice(0, 150) };
+          }
+          if (data.imageKitUrl) {
+            imageKitUrl = data.imageKitUrl;
+          }
+        } catch (dispatchErr) {
+          console.warn("WhatsApp invoice dispatch during closure warning:", dispatchErr);
+        }
+      }
 
-        fetch("/api/whatsapp/send-invoice", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            booking: serializeBookingForApi(updatedRecord),
-            entityData: entity,
-            companyData: comp,
-            recipientPhone: invoicePhone,
-          }),
-        })
-          .then(async (res) => {
-            const text = await res.text();
-            try {
-              const d = JSON.parse(text);
-              if (d.imageKitUrl) {
-                await updateDoc(doc(db, "bookings", bookingItem.id), {
-                  invoicePdfUrl: d.imageKitUrl,
-                  updatedAt: serverTimestamp(),
-                });
-                setBookings((prev) =>
-                  prev.map((b) =>
-                    b.id === bookingItem.id
-                      ? { ...b, invoicePdfUrl: d.imageKitUrl }
-                      : b
-                  )
-                );
-              }
-              if (d.success) {
-                setFeedback({
-                  type: "success",
-                  message: `Invoice #${nextInvNum} generated, uploaded to ImageKit & sent via WhatsApp!`,
-                });
-                setTimeout(() => setFeedback(null), 4000);
-              }
-            } catch {}
-          })
-          .catch(console.error);
+      // 4. Update Firestore doc with closure details and signed PDF URL
+      const updatePayload: Record<string, any> = {
+        invoiceNumber: invNo,
+        invoiceDate: invDate,
+        isClosed: true,
+        closedAt: serverTimestamp(),
+        closedBy: user?.name || "Super Admin",
+        bookingStatus: "Trip Completed",
+        updatedAt: serverTimestamp(),
+      };
+      if (imageKitUrl) {
+        updatePayload.invoicePdfUrl = imageKitUrl;
+        closedRecord.invoicePdfUrl = imageKitUrl;
+      }
+
+      await updateDoc(doc(db, "bookings", bookingItem.id), updatePayload);
+
+      // 5. Update local state
+      setBookings((prev) =>
+        prev.map((b) => (b.id === bookingItem.id ? closedRecord : b))
+      );
+      if (invoiceBooking && invoiceBooking.id === bookingItem.id) {
+        setInvoiceBooking(closedRecord);
+      }
+      if (viewingBooking && viewingBooking.id === bookingItem.id) {
+        setViewingBooking(closedRecord);
       }
 
       setFeedback({
         type: "success",
-        message: `Invoice ${nextInvNum} generated successfully!`,
+        message: `Booking #${bookingItem.bookingNumber} successfully closed! Official signed Tax Invoice generated & sent via WhatsApp.`,
       });
-      setTimeout(() => setFeedback(null), 3500);
-      return nextInvNum;
+      setTimeout(() => setFeedback(null), 5000);
     } catch (err: any) {
-      console.error("Error generating tax invoice:", err);
-      alert(`Failed to allocate invoice number: ${err?.message || "Unknown error"}`);
+      console.error("Error closing booking:", err);
+      setFeedback({
+        type: "error",
+        message: err.message || "Failed to close booking.",
+      });
+      setTimeout(() => setFeedback(null), 5000);
     } finally {
-      setIsAllocatingInvoice(false);
+      setIsClosingBooking(false);
     }
   };
 
@@ -2340,12 +2426,13 @@ export default function BookingsPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          booking: emailBooking,
+          booking: serializeBookingForApi(emailBooking),
           entityData: entity,
           companyData: comp,
           recipientEmail: emailRecipient.trim(),
           emailSubject: emailSubject.trim(),
           emailMessage: emailCustomMessage.trim(),
+          includeSignature: Boolean(emailBooking.isClosed),
         }),
       });
 
@@ -2376,9 +2463,9 @@ export default function BookingsPage() {
         (b as any).contactNumber ||
         ""
     );
-    if (b.invoiceNumber) {
+    if (b.invoiceNumber && b.isClosed) {
       setWhatsAppModalType("invoice");
-    } else if (b.driverName || b.vehicleRegNumber) {
+    } else if (b.driverName && b.vehicleRegNumber) {
       setWhatsAppModalType("driver");
     } else {
       setWhatsAppModalType("confirmed");
@@ -2396,7 +2483,7 @@ export default function BookingsPage() {
     try {
       let endpoint = "/api/whatsapp/send-booking-confirmation";
       let payload: any = {
-        booking: whatsAppModalBooking,
+        booking: serializeBookingForApi(whatsAppModalBooking),
         recipientPhone: whatsAppModalPhone,
         companyName: whatsAppModalBooking.entityName || "RK Travels",
       };
@@ -2420,10 +2507,11 @@ export default function BookingsPage() {
               c.name === whatsAppModalBooking.customerName
           ) || {};
         payload = {
-          booking: whatsAppModalBooking,
+          booking: serializeBookingForApi(whatsAppModalBooking),
           entityData: entity,
           companyData: comp,
           recipientPhone: whatsAppModalPhone,
+          includeSignature: Boolean(whatsAppModalBooking.isClosed),
         };
       } else if (whatsAppModalType === "driver") {
         endpoint = "/api/whatsapp/send-driver-assigned";
@@ -3049,6 +3137,31 @@ export default function BookingsPage() {
                   <Sparkles className="w-3.5 h-3.5 text-[#f16623] shrink-0" />
                   <span>Generate Invoice</span>
                 </button>
+              )}
+
+              {/* Close Booking - STRICTLY Super Admin ONLY */}
+              {isSuperAdmin && !activeActionMenu.booking.isClosed && (
+                <button
+                  type="button"
+                  disabled={isClosingBooking}
+                  onClick={() => {
+                    const b = activeActionMenu.booking;
+                    setActiveActionMenu(null);
+                    handleCloseBooking(b);
+                  }}
+                  className="w-full px-2.5 py-1.5 rounded-[5px] flex items-center gap-2.5 text-emerald-700 hover:bg-emerald-50 font-semibold transition cursor-pointer"
+                  title="Close booking, attach signature, and send WhatsApp invoice"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  <span>Close Booking</span>
+                </button>
+              )}
+
+              {activeActionMenu.booking.isClosed && (
+                <div className="w-full px-2.5 py-1 text-[11px] text-emerald-700 bg-emerald-50/60 rounded-[4px] flex items-center gap-2 font-medium">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  <span>Closed &amp; Signed</span>
+                </div>
               )}
 
               {/* 4. Collect Payment */}
@@ -4741,6 +4854,36 @@ export default function BookingsPage() {
                   )}
                 </button>
 
+                {/* Close Booking Button - STRICTLY Super Admin ONLY */}
+                {isSuperAdmin && !viewingBooking.isClosed && (
+                  <button
+                    type="button"
+                    disabled={isClosingBooking}
+                    onClick={() => handleCloseBooking(viewingBooking)}
+                    className="h-[34px] max-h-[34px] px-3.5 rounded-[6px] bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer shadow-xs"
+                    title="Close booking, include authorized signature, and deliver invoice via WhatsApp"
+                  >
+                    {isClosingBooking ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <span>Closing Booking...</span>
+                      </>
+                    ) : (
+                      <>
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>Close Booking</span>
+                      </>
+                    )}
+                  </button>
+                )}
+
+                {viewingBooking.isClosed && (
+                  <span className="h-[34px] px-3 rounded-[6px] bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold inline-flex items-center gap-1.5">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>Closed &amp; Signed</span>
+                  </span>
+                )}
+
                 <button
                   type="button"
                   onClick={() => {
@@ -5108,6 +5251,14 @@ export default function BookingsPage() {
           }
         }}
         isGenerating={isAllocatingInvoice}
+        onCloseBooking={async (bookingId: string) => {
+          const bookingItem =
+            bookings.find((b) => b.id === bookingId) || invoiceBooking;
+          if (bookingItem) {
+            await handleCloseBooking(bookingItem);
+          }
+        }}
+        isClosingBooking={isClosingBooking}
         onInvoicePdfUploaded={async (bookingId: string, url: string) => {
           try {
             await updateDoc(doc(db, "bookings", bookingId), {
@@ -5583,33 +5734,57 @@ export default function BookingsPage() {
               )}
 
               {/* Modal Actions */}
-              <div className="pt-2 flex items-center justify-end gap-2 border-t border-slate-100">
+              <div className="pt-2 flex items-center justify-between gap-2 border-t border-slate-100 flex-wrap">
                 <button
                   type="button"
                   onClick={() => setWhatsAppModalBooking(null)}
-                  disabled={isSendingWhatsAppModal}
+                  disabled={isSendingWhatsAppModal || isClosingBooking}
                   className="h-[34px] px-3.5 rounded-[6px] border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-normal transition cursor-pointer"
                 >
                   Close
                 </button>
-                <button
-                  type="button"
-                  disabled={isSendingWhatsAppModal || !whatsAppModalPhone}
-                  onClick={handleSendWhatsAppFromModal}
-                  className="h-[34px] px-4 rounded-[6px] bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium transition flex items-center gap-1.5 cursor-pointer shadow-xs shadow-emerald-600/25 disabled:opacity-50"
-                >
-                  {isSendingWhatsAppModal ? (
-                    <>
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      <span>Dispatching WhatsApp...</span>
-                    </>
+                <div className="flex items-center gap-2 flex-wrap">
+                  {whatsAppModalType === "invoice" && !whatsAppModalBooking.isClosed ? (
+                    isSuperAdmin ? (
+                      <button
+                        type="button"
+                        disabled={isClosingBooking || isSendingWhatsAppModal}
+                        onClick={async () => {
+                          const target = whatsAppModalBooking;
+                          setWhatsAppModalBooking(null);
+                          await handleCloseBooking(target);
+                        }}
+                        className="h-[34px] px-4 rounded-[6px] bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition flex items-center gap-1.5 cursor-pointer shadow-xs shadow-emerald-600/25"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span>Close Booking &amp; Send Signed Invoice</span>
+                      </button>
+                    ) : (
+                      <span className="text-[11px] text-amber-700 bg-amber-50 px-3 py-1.5 rounded-[6px] border border-amber-200 font-medium">
+                        Only Super Admin can close booking and send signed invoice.
+                      </span>
+                    )
                   ) : (
-                    <>
-                      <WhatsAppIcon className="w-3.5 h-3.5" />
-                      <span>Send WhatsApp Notification</span>
-                    </>
+                    <button
+                      type="button"
+                      disabled={isSendingWhatsAppModal || !whatsAppModalPhone}
+                      onClick={handleSendWhatsAppFromModal}
+                      className="h-[34px] px-4 rounded-[6px] bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium transition flex items-center gap-1.5 cursor-pointer shadow-xs shadow-emerald-600/25 disabled:opacity-50"
+                    >
+                      {isSendingWhatsAppModal ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          <span>Dispatching WhatsApp...</span>
+                        </>
+                      ) : (
+                        <>
+                          <WhatsAppIcon className="w-3.5 h-3.5" />
+                          <span>Send WhatsApp Notification</span>
+                        </>
+                      )}
+                    </button>
                   )}
-                </button>
+                </div>
               </div>
             </div>
           </div>

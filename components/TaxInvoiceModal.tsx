@@ -20,6 +20,7 @@ import {
   numberToWordsINR,
   getStateCode,
 } from "@/lib/invoice-utils";
+import { useAuth } from "@/context/AuthContext";
 
 function WhatsAppIcon({ className = "w-3.5 h-3.5" }: { className?: string }) {
   return (
@@ -102,6 +103,11 @@ export interface InvoiceBookingData {
   entityName?: string;
   paymentQrUrl?: string;
   qrCodeUrl?: string;
+
+  // Finalized / Closed Status
+  isClosed?: boolean;
+  closedAt?: any;
+  closedBy?: string;
 }
 
 interface TaxInvoiceModalProps {
@@ -113,6 +119,8 @@ interface TaxInvoiceModalProps {
   onGenerateInvoice?: (bookingId: string) => Promise<string | void>;
   isGenerating?: boolean;
   onInvoicePdfUploaded?: (bookingId: string, url: string) => void;
+  onCloseBooking?: (bookingId: string) => Promise<void>;
+  isClosingBooking?: boolean;
 }
 
 export function TaxInvoiceModal({
@@ -124,7 +132,11 @@ export function TaxInvoiceModal({
   onGenerateInvoice,
   isGenerating = false,
   onInvoicePdfUploaded,
+  onCloseBooking,
+  isClosingBooking = false,
 }: TaxInvoiceModalProps) {
+  const { user } = useAuth();
+  const isSuperAdmin = user?.role === "admin";
   const [mounted, setMounted] = useState(false);
   const [isSendingWhatsApp, setIsSendingWhatsApp] = useState(false);
   const [whatsAppPromptOpen, setWhatsAppPromptOpen] = useState(false);
@@ -494,6 +506,7 @@ export function TaxInvoiceModal({
           entityData,
           companyData,
           recipientPhone: targetPhone,
+          includeSignature: Boolean(booking.isClosed),
         }),
       });
 
@@ -574,37 +587,70 @@ export function TaxInvoiceModal({
                 </button>
               )}
 
-              {/* Send on WhatsApp Button */}
-              <button
-                type="button"
-                disabled={isSendingWhatsApp}
-                onClick={() => {
-                  const defaultPhone =
-                    booking.travelerMobile ||
-                    (booking as any).customerMobile ||
-                    companyData?.phone ||
-                    companyData?.mobileNumber ||
-                    (booking as any).contactNumber ||
-                    "";
-                  setWhatsAppRecipient(defaultPhone);
-                  setWhatsAppPromptOpen(true);
-                  setWhatsAppFeedback(null);
-                }}
-                className="h-[30px] max-h-[34px] px-3 rounded-[4px] bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-medium flex items-center gap-1.5 transition cursor-pointer shadow-xs"
-                title="Send invoice via WhatsApp Cloud API & ImageKit"
-              >
-                {isSendingWhatsApp ? (
-                  <>
-                    <span className="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
-                    <span>Sending...</span>
-                  </>
-                ) : (
-                  <>
-                    <WhatsAppIcon className="w-3.5 h-3.5" />
-                    <span>Send on WhatsApp</span>
-                  </>
-                )}
-              </button>
+              {/* Close Booking Button - STRICTLY Super Admin ONLY */}
+              {isSuperAdmin && !booking.isClosed && onCloseBooking && (
+                <button
+                  type="button"
+                  disabled={isClosingBooking}
+                  onClick={() => onCloseBooking(booking.id)}
+                  className="h-[30px] max-h-[34px] px-3.5 rounded-[4px] bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer shadow-xs"
+                  title="Close booking, attach authorized signature, and deliver invoice via WhatsApp"
+                >
+                  {isClosingBooking ? (
+                    <>
+                      <span className="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                      <span>Closing Booking...</span>
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>Close Booking</span>
+                    </>
+                  )}
+                </button>
+              )}
+
+              {/* Closed & Signed Status Badge */}
+              {booking.isClosed && (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-emerald-500/20 text-emerald-300 text-xs font-semibold border border-emerald-500/30">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>Closed &amp; Signed</span>
+                </span>
+              )}
+
+              {/* Send on WhatsApp Button (Available when booking is closed or for Super Admin) */}
+              {(booking.isClosed || isSuperAdmin) && (
+                <button
+                  type="button"
+                  disabled={isSendingWhatsApp}
+                  onClick={() => {
+                    const defaultPhone =
+                      booking.travelerMobile ||
+                      (booking as any).customerMobile ||
+                      companyData?.phone ||
+                      companyData?.mobileNumber ||
+                      (booking as any).contactNumber ||
+                      "";
+                    setWhatsAppRecipient(defaultPhone);
+                    setWhatsAppPromptOpen(true);
+                    setWhatsAppFeedback(null);
+                  }}
+                  className="h-[30px] max-h-[34px] px-3 rounded-[4px] bg-emerald-700/80 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-medium flex items-center gap-1.5 transition cursor-pointer shadow-xs border border-emerald-600/50"
+                  title="Send invoice via WhatsApp Cloud API & ImageKit"
+                >
+                  {isSendingWhatsApp ? (
+                    <>
+                      <span className="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                      <span>Sending...</span>
+                    </>
+                  ) : (
+                    <>
+                      <WhatsAppIcon className="w-3.5 h-3.5" />
+                      <span>{booking.isClosed ? "Send on WhatsApp" : "Send WhatsApp Draft"}</span>
+                    </>
+                  )}
+                </button>
+              )}
 
               <button
                 type="button"
@@ -979,17 +1025,41 @@ export function TaxInvoiceModal({
                     For {supplierName}
                   </p>
 
-                  {/* Stamp / Signature Image */}
-                  {entityData?.signatureUrl ? (
-                    <div className="h-28 w-full flex items-center justify-center my-0.5">
-                      <img
-                        src={entityData.signatureUrl}
-                        alt="Authorised Stamp / Signature"
-                        className="max-h-28 max-w-[170px] w-auto h-auto object-contain print:max-h-24"
-                      />
-                    </div>
+                  {/* Stamp / Signature Image - Included ONLY when booking is closed by Super Admin */}
+                  {booking?.isClosed ? (
+                    entityData?.signatureUrl ? (
+                      <div className="h-28 w-full flex items-center justify-center my-0.5">
+                        <img
+                          src={entityData.signatureUrl}
+                          alt="Authorised Stamp / Signature"
+                          className="max-h-28 max-w-[170px] w-auto h-auto object-contain print:max-h-24"
+                        />
+                      </div>
+                    ) : (
+                      <div className="h-24 w-full flex items-center justify-center my-0.5">
+                        <svg width="76" height="76" viewBox="0 0 100 100">
+                          <circle cx="50" cy="50" r="46" fill="none" stroke="#1d4ed8" strokeWidth="2.5" />
+                          <circle cx="50" cy="50" r="41" fill="none" stroke="#1d4ed8" strokeWidth="1.2" />
+                          <path id="curveTop" d="M 18,50 A 32,32 0 0,1 82,50" fill="none" />
+                          <path id="curveBottom" d="M 82,50 A 32,32 0 0,1 18,50" fill="none" />
+                          <text fill="#1d4ed8" fontSize="8.5" fontWeight="900" letterSpacing="1.2">
+                            <textPath href="#curveTop" startOffset="50%" textAnchor="middle">RK TRAVELS</textPath>
+                          </text>
+                          <text fill="#1d4ed8" fontSize="7.5" fontWeight="900" letterSpacing="1.2">
+                            <textPath href="#curveBottom" startOffset="50%" textAnchor="middle">VIJAYAWADA</textPath>
+                          </text>
+                          <path d="M 28 54 Q 38 42, 52 46 T 72 48 M 42 38 Q 48 58, 54 62 Q 60 52, 68 56" fill="none" stroke="#1d4ed8" strokeWidth="1.8" strokeLinecap="round" />
+                          <circle cx="20" cy="50" r="1.5" fill="#1d4ed8" />
+                          <circle cx="80" cy="50" r="1.5" fill="#1d4ed8" />
+                        </svg>
+                      </div>
+                    )
                   ) : (
-                    <div className="h-24 w-full" />
+                    <div className="h-24 w-full flex items-center justify-center">
+                      <span className="text-[10px] text-slate-400 italic font-normal print:hidden">
+                        (Signature pending Admin closure)
+                      </span>
+                    </div>
                   )}
 
                   {/* Signatory Line & Text */}
