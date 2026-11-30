@@ -1498,8 +1498,16 @@ export default function BookingsPage() {
     setSelectedDriverId(booking.driverId || "");
     setSelectedDriverName(booking.driverName || "");
     setSelectedDriverMobile(booking.driverMobile || "");
-    setStartingKm(booking.startingKm !== undefined ? String(booking.startingKm) : "");
-    setEndingKm(booking.endingKm !== undefined ? String(booking.endingKm) : "");
+    setStartingKm(
+      booking.startingKm && Number(booking.startingKm) > 0
+        ? String(booking.startingKm)
+        : ""
+    );
+    setEndingKm(
+      booking.endingKm && Number(booking.endingKm) > 0
+        ? String(booking.endingKm)
+        : ""
+    );
     setTravelledPlaces(booking.travelledPlaces || []);
     setNotes(booking.notes || "");
     setTolls(booking.tolls ? String(booking.tolls) : "");
@@ -1731,28 +1739,7 @@ export default function BookingsPage() {
           ...cleanedUpdatePayload,
         } as BookingRecord;
 
-        // 1. Auto-dispatch WhatsApp Booking Confirmed notification on save
-        if (finalTravelerMobile) {
-          fetch("/api/whatsapp/send-booking-confirmation", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              booking: serializeBookingForApi(updatedBookingItem),
-              recipientPhone: finalTravelerMobile,
-              companyName: selectedEntityName || "RK Travels",
-            }),
-          })
-            .then(async (res) => {
-              const text = await res.text();
-              try {
-                const d = JSON.parse(text);
-                if (d.success) console.log("Booking Confirmed WhatsApp auto-dispatched");
-              } catch {}
-            })
-            .catch(console.error);
-        }
-
-        // 2. Auto-dispatch WhatsApp Driver & Vehicle Assigned notification ONLY if BOTH driver AND vehicle are assigned
+        // Auto-dispatch WhatsApp Driver & Vehicle Assigned notification ONLY if BOTH driver AND vehicle are assigned
         const hasBothDriverAndVehicle = Boolean(
           (selectedDriverName || selectedDriverId) &&
           (selectedVehicleReg || selectedVehicleName || selectedVehicleId)
