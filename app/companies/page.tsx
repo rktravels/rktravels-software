@@ -1037,7 +1037,9 @@ export default function CompaniesPage() {
             </div>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+            {/* Desktop Table View (lg and above) */}
+            <div className="hidden lg:block overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="border-b border-slate-200/80 bg-slate-50/80 text-[11px] font-medium text-slate-500 uppercase tracking-wider">
@@ -1207,6 +1209,129 @@ export default function CompaniesPage() {
               </tbody>
             </table>
           </div>
+
+          {/* Mobile & Tablet Card View (< lg screens) */}
+          <div className="block lg:hidden p-2.5 sm:p-3 bg-slate-50/50 space-y-3">
+            {paginatedCompanies.map((comp, idx) => (
+              <div
+                key={`comp-card-${comp.id}`}
+                className="bg-white rounded-[8px] border border-slate-200 shadow-2xs p-3.5 space-y-3 transition hover:shadow-xs hover:border-[#f16623]/30"
+              >
+                {/* Header: Company Name, Trade & Status */}
+                <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-2.5">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-9 h-9 rounded-[4px] bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-800 font-bold text-sm shrink-0">
+                      {comp.legalName.charAt(0).toUpperCase()}
+                    </div>
+                    <div>
+                      <span className="font-semibold text-slate-900 block text-xs">
+                        {comp.legalName}
+                      </span>
+                      <span className="text-[10px] text-slate-400 font-normal">
+                        {comp.tradeName ? `Trade: ${comp.tradeName}` : comp.city || "Head Office"}
+                        {comp.vendorCode && ` · Code: ${comp.vendorCode}`}
+                      </span>
+                    </div>
+                  </div>
+
+                  <span
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium border shrink-0 ${
+                      comp.isActive !== false
+                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                        : "bg-slate-100 text-slate-600 border-slate-200"
+                    }`}
+                  >
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        comp.isActive !== false ? "bg-emerald-500" : "bg-slate-400"
+                      }`}
+                    />
+                    {comp.isActive !== false ? "Active" : "Inactive"}
+                  </span>
+                </div>
+
+                {/* Details Grid */}
+                <div className="grid grid-cols-2 gap-2 text-xs text-slate-600">
+                  <div>
+                    <span className="text-[10px] text-slate-400 block uppercase">Office Contact</span>
+                    <span className="font-medium text-slate-800 text-[11px] block">{comp.officeContactName}</span>
+                    <a
+                      href={`tel:${comp.officeContactPhone}`}
+                      className="font-mono text-slate-700 hover:text-[#f16623] text-[11px] inline-flex items-center gap-1 mt-0.5"
+                    >
+                      <Phone className="w-2.5 h-2.5 text-slate-400" />
+                      <span>{comp.officeContactPhone}</span>
+                    </a>
+                  </div>
+
+                  <div>
+                    <span className="text-[10px] text-slate-400 block uppercase">Billing &amp; Terms</span>
+                    <span
+                      className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-medium border mt-0.5 ${
+                        comp.invoiceDefaultMode === "Credit"
+                          ? "bg-purple-50 text-purple-700 border-purple-200"
+                          : "bg-emerald-50 text-emerald-700 border-emerald-200"
+                      }`}
+                    >
+                      {comp.invoiceDefaultMode}
+                    </span>
+                    {comp.invoiceDefaultMode === "Credit" && (
+                      <span className="text-[10px] text-slate-500 block mt-0.5">
+                        {comp.creditTerms === "Custom"
+                          ? `${comp.customCreditDays || 30} Days`
+                          : comp.creditTerms || "30 Days"}
+                      </span>
+                    )}
+                  </div>
+
+                  <div>
+                    <span className="text-[10px] text-slate-400 block uppercase">Type</span>
+                    <span className="font-medium text-slate-800 text-[11px]">
+                      {comp.customerType || "Company"}
+                    </span>
+                  </div>
+
+                  <div>
+                    <span className="text-[10px] text-slate-400 block uppercase">Location</span>
+                    <span className="font-medium text-slate-800 text-[11px]">
+                      {comp.city ? `${comp.city}, ${comp.billingState || "TS"}` : comp.billingState || "TS"}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Actions */}
+                <div className="pt-2 border-t border-slate-100 flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setViewingCompany(comp)}
+                    className="h-8 px-2.5 rounded-[6px] text-slate-700 hover:text-[#f16623] hover:bg-orange-50 border border-slate-200 inline-flex items-center gap-1.5 text-xs font-medium transition cursor-pointer"
+                  >
+                    <Eye className="w-3.5 h-3.5 text-slate-500" />
+                    <span>View</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleOpenEditDrawer(comp)}
+                    className="h-8 px-2.5 rounded-[6px] text-slate-700 hover:text-slate-900 hover:bg-slate-100 border border-slate-200 inline-flex items-center gap-1.5 text-xs font-medium transition cursor-pointer"
+                  >
+                    <Edit2 className="w-3.5 h-3.5" />
+                    <span>Edit</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setDeletingCompany(comp)}
+                    className="h-8 px-2.5 rounded-[6px] text-rose-600 hover:bg-rose-50 border border-rose-200 inline-flex items-center gap-1.5 text-xs font-medium transition cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Delete</span>
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </>
         )}
 
         {/* Pagination Bar (Limit: 24 per page) */}

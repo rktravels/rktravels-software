@@ -704,7 +704,9 @@ export default function PaymentsPage() {
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto border border-slate-100 rounded-[6px]">
+          <>
+            {/* Desktop Table View (lg and above) */}
+            <div className="hidden lg:block overflow-x-auto border border-slate-100 rounded-[6px]">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="bg-slate-50/80 border-b border-slate-200 text-[10px] font-medium text-slate-500 uppercase tracking-wider">
@@ -851,6 +853,142 @@ export default function PaymentsPage() {
               </tfoot>
             </table>
           </div>
+
+          {/* Mobile & Tablet Card View (< lg screens) */}
+          <div className="block lg:hidden p-2.5 sm:p-3 bg-slate-50/50 space-y-3">
+            {filteredList.map((p) => {
+              const mode = (p.paymentMode || "").toUpperCase();
+              const timeStr = p.createdAt
+                ? p.createdAt.toDate().toLocaleTimeString("en-IN", {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })
+                : "—";
+
+              return (
+                <div
+                  key={`pay-card-${p.id}`}
+                  className="bg-white rounded-[8px] border border-slate-200 shadow-2xs p-3.5 space-y-3 transition hover:shadow-xs"
+                >
+                  {/* Top Bar: Customer & Amount */}
+                  <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-2.5">
+                    <div className="flex items-center gap-2">
+                      <div className="w-8 h-8 rounded-[4px] bg-slate-100 flex items-center justify-center text-slate-600 shrink-0">
+                        {p.clientType === "company" ? (
+                          <Building2 className="w-4 h-4 text-purple-600" />
+                        ) : (
+                          <User className="w-4 h-4 text-[#f16623]" />
+                        )}
+                      </div>
+                      <div>
+                        <span className="font-semibold text-slate-900 block text-xs">
+                          {p.clientName}
+                        </span>
+                        <div className="flex items-center gap-1.5 text-[10px] text-slate-400 font-mono">
+                          <Clock className="w-3 h-3" />
+                          <span>{timeStr}</span>
+                          {p.clientMobile && <span>· {p.clientMobile}</span>}
+                        </div>
+                      </div>
+                    </div>
+
+                    <span className="font-mono font-bold text-sm text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-[4px]">
+                      ₹{(p.amountCollected || p.amount || 0).toLocaleString("en-IN")}
+                    </span>
+                  </div>
+
+                  {/* Body Info */}
+                  <div className="grid grid-cols-2 gap-2 text-xs text-slate-600">
+                    <div>
+                      <span className="text-[10px] text-slate-400 block uppercase">Trip Reference</span>
+                      <span className="font-mono font-medium text-slate-800 text-[11px] block">
+                        {p.bookingNumber || "—"}
+                      </span>
+                      {p.fromLocation && p.toLocation && (
+                        <span className="text-[10px] text-slate-500 block truncate">
+                          {p.fromLocation} → {p.toLocation}
+                        </span>
+                      )}
+                    </div>
+
+                    <div>
+                      <span className="text-[10px] text-slate-400 block uppercase">Payment Method</span>
+                      <span
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-medium border mt-0.5 ${
+                          mode === "UPI"
+                            ? "bg-purple-50 text-purple-700 border-purple-200"
+                            : mode === "CASH"
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                            : mode === "CARD"
+                            ? "bg-blue-50 text-blue-700 border-blue-200"
+                            : mode === "SPLIT"
+                            ? "bg-orange-50 text-[#f16623] border-orange-200"
+                            : "bg-slate-100 text-slate-700 border-slate-200"
+                        }`}
+                      >
+                        {mode === "UPI" && <QrCode className="w-2.5 h-2.5" />}
+                        {mode === "CASH" && <Banknote className="w-2.5 h-2.5" />}
+                        {mode === "CARD" && <CreditCard className="w-2.5 h-2.5" />}
+                        {mode === "SPLIT" && <Coins className="w-2.5 h-2.5" />}
+                        <span>{mode === "SPLIT" ? "Split Payment" : mode}</span>
+                      </span>
+                    </div>
+
+                    {/* Split Details if present */}
+                    {mode === "SPLIT" && p.splits && (
+                      <div className="col-span-2 flex flex-wrap items-center gap-1.5 text-[10px] font-mono pt-1">
+                        {Number(p.splits.upi) > 0 && (
+                          <span className="px-1.5 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-100 flex items-center gap-1">
+                            <QrCode className="w-2.5 h-2.5" />
+                            <span>UPI: ₹{Number(p.splits.upi).toLocaleString("en-IN")}</span>
+                          </span>
+                        )}
+                        {Number(p.splits.cash) > 0 && (
+                          <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-100 flex items-center gap-1">
+                            <Banknote className="w-2.5 h-2.5" />
+                            <span>Cash: ₹{Number(p.splits.cash).toLocaleString("en-IN")}</span>
+                          </span>
+                        )}
+                        {Number(p.splits.card) > 0 && (
+                          <span className="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-100 flex items-center gap-1">
+                            <CreditCard className="w-2.5 h-2.5" />
+                            <span>Card: ₹{Number(p.splits.card).toLocaleString("en-IN")}</span>
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    {p.referenceNumber && (
+                      <div className="col-span-2">
+                        <span className="text-[10px] text-slate-400 block uppercase">Reference / UTR</span>
+                        <span className="font-mono text-[11px] text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded border border-slate-200 inline-block mt-0.5">
+                          {p.referenceNumber}
+                        </span>
+                      </div>
+                    )}
+
+                    {p.note && (
+                      <div className="col-span-2">
+                        <span className="text-[10px] text-slate-400 block uppercase">Notes</span>
+                        <span className="text-[11px] text-slate-600 block mt-0.5">
+                          {p.note}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+
+            {/* Mobile Total Footer */}
+            <div className="bg-white rounded-[8px] border border-slate-200 p-3 flex items-center justify-between font-semibold text-xs text-slate-900 shadow-2xs">
+              <span className="text-slate-600">Total Collected:</span>
+              <span className="font-mono font-bold text-emerald-700 text-sm">
+                ₹{analytics.totalReceived.toLocaleString("en-IN")}
+              </span>
+            </div>
+          </div>
+        </>
         )}
       </div>
     </div>

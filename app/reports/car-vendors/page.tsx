@@ -674,7 +674,8 @@ export default function CarVendorsReportPage() {
                 Bookings Handled by {activeVendor.name} ({individualVendorData.bookings.length} trips)
               </h3>
             </div>
-            <div className="overflow-x-auto">
+            {/* Desktop Table (Hidden on Mobile/Tablet) */}
+            <div className="hidden lg:block overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 border-b border-slate-200/80 text-[11px] font-medium text-slate-500 uppercase">
                   <tr>
@@ -727,6 +728,57 @@ export default function CarVendorsReportPage() {
                   })}
                 </tbody>
               </table>
+            </div>
+
+            {/* Mobile & Tablet Card UI (Hidden on Desktop) */}
+            <div className="block lg:hidden p-2.5 sm:p-3 bg-slate-50/50 space-y-2.5">
+              {individualVendorData.bookings.map((b) => {
+                const gross = Number(b.grossAmount || 0);
+                const payout = Math.round(gross * 0.85);
+                const margin = gross - payout;
+
+                return (
+                  <div
+                    key={b.id}
+                    className="bg-white rounded-[6px] border border-slate-200 p-3 shadow-xs space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                      <div>
+                        <div className="font-semibold text-slate-900 text-xs">{b.bookingNumber}</div>
+                        <div className="text-[10px] text-slate-400">{b.startDate}</div>
+                      </div>
+                      <span className="px-2 py-0.5 rounded-[3px] bg-emerald-50 text-emerald-700 text-[10px] font-medium">
+                        {b.bookingStatus || "Confirmed"}
+                      </span>
+                    </div>
+
+                    <div className="text-xs space-y-1">
+                      <div className="font-medium text-slate-800">{b.customerName}</div>
+                      <div className="text-[11px] text-slate-600">
+                        {b.fromLocation} → {b.toLocation || "Local"}
+                      </div>
+                      <div className="text-[10px] text-blue-600 font-semibold pt-0.5">
+                        Vehicle: {b.vehicleRegNumber || "—"}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2 bg-slate-50/70 p-2 rounded-[6px] text-center border border-slate-100">
+                      <div>
+                        <div className="text-[9px] text-slate-400 uppercase font-medium">Gross</div>
+                        <div className="text-xs font-semibold text-slate-900">{formatINR(gross)}</div>
+                      </div>
+                      <div>
+                        <div className="text-[9px] text-slate-400 uppercase font-medium">Vendor (85%)</div>
+                        <div className="text-xs font-medium text-amber-600">{formatINR(payout)}</div>
+                      </div>
+                      <div>
+                        <div className="text-[9px] text-slate-400 uppercase font-medium">Margin (15%)</div>
+                        <div className="text-xs font-semibold text-purple-600">{formatINR(margin)}</div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>
@@ -903,7 +955,8 @@ export default function CarVendorsReportPage() {
               </div>
             </div>
 
-            <div className="overflow-x-auto">
+            {/* Desktop Table (Hidden on Mobile/Tablet) */}
+            <div className="hidden lg:block overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 border-b border-slate-200/80 text-[11px] font-medium text-slate-500 uppercase tracking-wider">
                   <tr>
@@ -978,6 +1031,77 @@ export default function CarVendorsReportPage() {
                   )}
                 </tbody>
               </table>
+            </div>
+
+            {/* Mobile & Tablet Card UI (Hidden on Desktop) */}
+            <div className="block lg:hidden p-2.5 sm:p-3 bg-slate-50/50 space-y-2.5">
+              {loading ? (
+                <div className="py-8 text-center text-slate-400 text-xs">
+                  <RefreshCw className="w-4 h-4 animate-spin inline mr-1 text-[#f16623]" />
+                  Loading vendor report...
+                </div>
+              ) : filteredVendors.length === 0 ? (
+                <div className="py-8 text-center text-slate-400 text-xs">
+                  No car vendors found matching criteria
+                </div>
+              ) : (
+                filteredVendors.map((v) => {
+                  const stats = vendorStatsMap[v.id] || {
+                    vehiclesCount: 0,
+                    totalTrips: 0,
+                    grossRevenue: 0,
+                    estimatedPayout: 0,
+                    agencyMargin: 0,
+                  };
+
+                  return (
+                    <div
+                      key={v.id}
+                      className="bg-white rounded-[6px] border border-slate-200 p-3 shadow-xs space-y-2.5"
+                    >
+                      <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                        <div>
+                          <div className="font-semibold text-slate-900 text-xs">{v.name}</div>
+                          <div className="text-[10px] text-slate-400">{v.mobile} • {v.city || "No City"}</div>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0 text-center">
+                          <span className="px-2 py-0.5 rounded-[4px] bg-blue-50 text-blue-700 text-[10px] font-medium border border-blue-200">
+                            {stats.vehiclesCount} Cars
+                          </span>
+                          <span className="px-2 py-0.5 rounded-[4px] bg-slate-100 text-slate-700 text-[10px] font-medium border border-slate-200">
+                            {stats.totalTrips} Trips
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2 bg-slate-50/70 p-2 rounded-[6px] text-center border border-slate-100">
+                        <div>
+                          <div className="text-[9px] text-slate-400 uppercase font-medium">Gross</div>
+                          <div className="text-xs font-semibold text-slate-900">{formatINR(stats.grossRevenue)}</div>
+                        </div>
+                        <div>
+                          <div className="text-[9px] text-slate-400 uppercase font-medium">Vendor Payout</div>
+                          <div className="text-xs font-medium text-amber-600">{formatINR(stats.estimatedPayout)}</div>
+                        </div>
+                        <div>
+                          <div className="text-[9px] text-slate-400 uppercase font-medium">Agency Margin</div>
+                          <div className="text-xs font-semibold text-purple-600">{formatINR(stats.agencyMargin)}</div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-end pt-1 border-t border-slate-100">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedVendorId(v.id)}
+                          className="h-[30px] px-3 rounded-[4px] bg-orange-50 hover:bg-orange-100 text-[#f16623] font-medium text-xs cursor-pointer transition"
+                        >
+                          View Individual Report
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
             </div>
           </div>
         </div>

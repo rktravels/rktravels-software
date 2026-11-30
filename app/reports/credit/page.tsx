@@ -581,7 +581,8 @@ export default function CreditReportPage() {
                 Billing & Booking History: {individualCustomerData.account.customerName}
               </h3>
             </div>
-            <div className="overflow-x-auto">
+            {/* Desktop Table (Hidden on Mobile/Tablet) */}
+            <div className="hidden lg:block overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 border-b border-slate-200/80 text-[11px] font-medium text-slate-500 uppercase">
                   <tr>
@@ -627,6 +628,51 @@ export default function CreditReportPage() {
                   ))}
                 </tbody>
               </table>
+            </div>
+
+            {/* Mobile & Tablet Card UI (Hidden on Desktop) */}
+            <div className="block lg:hidden p-2.5 sm:p-3 bg-slate-50/50 space-y-2.5">
+              {individualCustomerData.bookings.map((b) => (
+                <div
+                  key={b.id}
+                  className="bg-white rounded-[6px] border border-slate-200 p-3 shadow-xs space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                    <div>
+                      <div className="font-semibold text-slate-900 text-xs">{b.bookingNumber}</div>
+                      <div className="text-[10px] text-slate-400">{b.startDate}</div>
+                    </div>
+                    <span className="px-2 py-0.5 rounded-[3px] bg-emerald-50 text-emerald-700 text-[10px] font-medium">
+                      {b.bookingStatus || "Confirmed"}
+                    </span>
+                  </div>
+
+                  <div className="text-xs space-y-1">
+                    <div className="text-[11px] text-slate-600">
+                      {b.fromLocation} → {b.toLocation || "Local"}
+                    </div>
+                    <div className="text-[10px] text-slate-500 flex items-center gap-2 pt-0.5">
+                      <span>Vehicle: {b.vehicleRegNumber || "—"}</span>
+                      <span>• Driver: {b.driverName || "—"}</span>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-2 bg-slate-50/70 p-2 rounded-[6px] text-center border border-slate-100">
+                    <div>
+                      <div className="text-[9px] text-slate-400 uppercase font-medium">Invoiced</div>
+                      <div className="text-xs font-semibold text-slate-900">{formatINR(Number(b.grossAmount || 0))}</div>
+                    </div>
+                    <div>
+                      <div className="text-[9px] text-slate-400 uppercase font-medium">Received</div>
+                      <div className="text-xs font-medium text-emerald-600">{formatINR(Number(b.receivedAmount || b.customerAdvance || 0))}</div>
+                    </div>
+                    <div>
+                      <div className="text-[9px] text-slate-400 uppercase font-medium">Balance Due</div>
+                      <div className="text-xs font-bold text-rose-600">{formatINR(Number(b.balanceAmount || 0))}</div>
+                    </div>
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         </div>
@@ -827,7 +873,8 @@ export default function CreditReportPage() {
               </div>
             </div>
 
-            <div className="overflow-x-auto">
+            {/* Desktop Table (Hidden on Mobile/Tablet) */}
+            <div className="hidden lg:block overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 border-b border-slate-200/80 text-[11px] font-medium text-slate-500 uppercase tracking-wider">
                   <tr>
@@ -908,6 +955,79 @@ export default function CreditReportPage() {
                   )}
                 </tbody>
               </table>
+            </div>
+
+            {/* Mobile & Tablet Card UI (Hidden on Desktop) */}
+            <div className="block lg:hidden p-2.5 sm:p-3 bg-slate-50/50 space-y-2.5">
+              {loading ? (
+                <div className="py-8 text-center text-slate-400 text-xs">
+                  <RefreshCw className="w-4 h-4 animate-spin inline mr-1 text-[#f16623]" />
+                  Loading credit accounts...
+                </div>
+              ) : filteredCustomers.length === 0 ? (
+                <div className="py-8 text-center text-slate-400 text-xs">
+                  No customer accounts found matching criteria
+                </div>
+              ) : (
+                filteredCustomers.map((c) => {
+                  const hasDue = c.totalPending > 0;
+                  return (
+                    <div
+                      key={c.customerName}
+                      className="bg-white rounded-[6px] border border-slate-200 p-3 shadow-xs space-y-2.5"
+                    >
+                      <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                        <div>
+                          <div className="font-semibold text-slate-900 text-xs">{c.customerName}</div>
+                          <div className="text-[10px] text-slate-400">{c.clientType} • {c.tripsCount} Trips</div>
+                        </div>
+                        {hasDue ? (
+                          <span
+                            className={`inline-flex items-center px-2 py-0.5 rounded-[3px] font-semibold text-[10px] ${
+                              c.daysOverdue > 30
+                                ? "bg-rose-100 text-rose-700"
+                                : c.daysOverdue > 15
+                                ? "bg-amber-100 text-amber-800"
+                                : "bg-blue-50 text-blue-700"
+                            }`}
+                          >
+                            {c.daysOverdue}d overdue
+                          </span>
+                        ) : (
+                          <span className="px-2 py-0.5 rounded-[3px] bg-emerald-50 text-emerald-700 text-[10px] font-medium">
+                            Clear
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2 bg-slate-50/70 p-2 rounded-[6px] text-center border border-slate-100">
+                        <div>
+                          <div className="text-[9px] text-slate-400 uppercase font-medium">Invoiced</div>
+                          <div className="text-xs font-semibold text-slate-900">{formatINR(c.totalBilled)}</div>
+                        </div>
+                        <div>
+                          <div className="text-[9px] text-slate-400 uppercase font-medium">Received</div>
+                          <div className="text-xs font-medium text-emerald-600">{formatINR(c.totalReceived)}</div>
+                        </div>
+                        <div>
+                          <div className="text-[9px] text-slate-400 uppercase font-medium">Pending</div>
+                          <div className="text-xs font-bold text-rose-600">{formatINR(c.totalPending)}</div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-end pt-1 border-t border-slate-100">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedCustomer(c.customerName)}
+                          className="h-[30px] px-3 rounded-[4px] bg-orange-50 hover:bg-orange-100 text-[#f16623] font-medium text-xs cursor-pointer transition"
+                        >
+                          View Ledger
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
             </div>
           </div>
         </div>

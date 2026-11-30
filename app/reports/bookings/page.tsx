@@ -803,7 +803,8 @@ export default function BookingsReportPage() {
               </div>
             </div>
 
-            <div className="overflow-x-auto">
+            {/* Desktop Table (Hidden on Mobile/Tablet) */}
+            <div className="hidden lg:block overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 border-b border-slate-200/80 text-[11px] font-medium text-slate-500 uppercase tracking-wider">
                   <tr>
@@ -889,6 +890,84 @@ export default function BookingsReportPage() {
                   )}
                 </tbody>
               </table>
+            </div>
+
+            {/* Mobile & Tablet Card UI (Hidden on Desktop) */}
+            <div className="block lg:hidden p-2.5 sm:p-3 bg-slate-50/50 space-y-2.5">
+              {loading ? (
+                <div className="py-8 text-center text-slate-400 text-xs">
+                  <RefreshCw className="w-4 h-4 animate-spin inline mr-1 text-[#f16623]" />
+                  Loading bookings report...
+                </div>
+              ) : filteredBookings.length === 0 ? (
+                <div className="py-8 text-center text-slate-400 text-xs">
+                  No bookings found matching selected filters
+                </div>
+              ) : (
+                filteredBookings.map((b) => (
+                  <div
+                    key={b.id}
+                    className="bg-white rounded-[6px] border border-slate-200 p-3 shadow-xs space-y-2.5"
+                  >
+                    <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                      <div>
+                        <div className="font-semibold text-slate-900 text-xs">{b.bookingNumber}</div>
+                        <div className="text-[10px] text-slate-400">{b.startDate}</div>
+                      </div>
+                      <span
+                        className={`inline-flex items-center px-2 py-0.5 rounded-[3px] text-[10px] font-medium ${
+                          b.bookingStatus === "Trip Completed"
+                            ? "bg-emerald-50 text-emerald-700 border border-emerald-200/60"
+                            : b.bookingStatus === "Cancelled"
+                            ? "bg-rose-50 text-rose-700 border border-rose-200/60"
+                            : "bg-blue-50 text-blue-700 border border-blue-200/60"
+                        }`}
+                      >
+                        {b.bookingStatus || "Confirmed"}
+                      </span>
+                    </div>
+
+                    <div className="text-xs space-y-1">
+                      <div className="flex items-center justify-between">
+                        <span className="font-medium text-slate-800">{b.customerName}</span>
+                        <span className="text-[10px] text-slate-400">{b.clientType || "Retail"}</span>
+                      </div>
+                      <div className="text-[11px] text-slate-600">
+                        <span>{b.fromLocation}</span> → <span>{b.toLocation || "Local"}</span>
+                      </div>
+                      <div className="text-[10px] text-slate-500 flex items-center gap-2 pt-0.5">
+                        <span>Vehicle: {b.vehicleRegNumber || "Unassigned"}</span>
+                        <span>• Driver: {b.driverName || "No Driver"}</span>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2 bg-slate-50/70 p-2 rounded-[6px] text-center border border-slate-100">
+                      <div>
+                        <div className="text-[9px] text-slate-400 uppercase font-medium">Gross</div>
+                        <div className="text-xs font-semibold text-slate-900">{formatINR(Number(b.grossAmount || 0))}</div>
+                      </div>
+                      <div>
+                        <div className="text-[9px] text-slate-400 uppercase font-medium">Received</div>
+                        <div className="text-xs font-medium text-emerald-600">{formatINR(Number(b.receivedAmount || b.customerAdvance || 0))}</div>
+                      </div>
+                      <div>
+                        <div className="text-[9px] text-slate-400 uppercase font-medium">Balance</div>
+                        <div className="text-xs font-semibold text-rose-600">{formatINR(Number(b.balanceAmount || 0))}</div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-end pt-1 border-t border-slate-100">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedBookingId(b.id)}
+                        className="h-[30px] px-3 rounded-[4px] bg-orange-50 hover:bg-orange-100 text-[#f16623] font-medium text-xs cursor-pointer transition"
+                      >
+                        View Individual Report
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
           </div>
         </div>

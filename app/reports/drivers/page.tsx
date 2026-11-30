@@ -661,7 +661,8 @@ export default function DriversReportPage() {
                 Trip Logs for {activeDriver.name} ({individualDriverStats.bookings.length} trips)
               </h3>
             </div>
-            <div className="overflow-x-auto">
+            {/* Desktop Table (Hidden on Mobile/Tablet) */}
+            <div className="hidden lg:block overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 border-b border-slate-200/80 text-[11px] font-medium text-slate-500 uppercase">
                   <tr>
@@ -711,6 +712,51 @@ export default function DriversReportPage() {
                   )}
                 </tbody>
               </table>
+            </div>
+
+            {/* Mobile & Tablet Card UI (Hidden on Desktop) */}
+            <div className="block lg:hidden p-2.5 sm:p-3 bg-slate-50/50 space-y-2.5">
+              {individualDriverStats.bookings.length === 0 ? (
+                <div className="py-8 text-center text-slate-400 text-xs">
+                  No bookings found for this driver in selected period
+                </div>
+              ) : (
+                individualDriverStats.bookings.map((b) => (
+                  <div
+                    key={b.id}
+                    className="bg-white rounded-[6px] border border-slate-200 p-3 shadow-xs space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                      <div>
+                        <div className="font-semibold text-slate-900 text-xs">{b.bookingNumber}</div>
+                        <div className="text-[10px] text-slate-400">{b.startDate}</div>
+                      </div>
+                      <span className="px-2 py-0.5 rounded-[3px] bg-emerald-50 text-emerald-700 text-[10px] font-medium">
+                        {b.bookingStatus || "Confirmed"}
+                      </span>
+                    </div>
+
+                    <div className="text-xs space-y-1">
+                      <div className="flex items-center justify-between">
+                        <span className="font-medium text-slate-800">{b.customerName}</span>
+                        <span className="text-[10px] text-slate-400">{b.clientType || "Retail"}</span>
+                      </div>
+                      <div className="text-[11px] text-slate-600">
+                        {b.fromLocation} → {b.toLocation || "Local"}
+                      </div>
+                      <div className="flex items-center justify-between pt-0.5">
+                        <span className="text-[10px] text-slate-500">
+                          Vehicle: {b.vehicleRegNumber || "Unassigned"}
+                        </span>
+                        <div className="text-right">
+                          <span className="text-[9px] text-slate-400 uppercase font-medium mr-1.5">Bata</span>
+                          <span className="text-xs font-semibold text-amber-600">{formatINR(Number(b.driverBata || 400))}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
           </div>
         </div>
@@ -878,7 +924,8 @@ export default function DriversReportPage() {
               </div>
             </div>
 
-            <div className="overflow-x-auto">
+            {/* Desktop Table (Hidden on Mobile/Tablet) */}
+            <div className="hidden lg:block overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 border-b border-slate-200/80 text-[11px] font-medium text-slate-500 uppercase tracking-wider">
                   <tr>
@@ -951,6 +998,73 @@ export default function DriversReportPage() {
                   )}
                 </tbody>
               </table>
+            </div>
+
+            {/* Mobile & Tablet Card UI (Hidden on Desktop) */}
+            <div className="block lg:hidden p-2.5 sm:p-3 bg-slate-50/50 space-y-2.5">
+              {loading ? (
+                <div className="py-8 text-center text-slate-400 text-xs">
+                  <RefreshCw className="w-4 h-4 animate-spin inline mr-1 text-[#f16623]" />
+                  Loading drivers report...
+                </div>
+              ) : filteredDrivers.length === 0 ? (
+                <div className="py-8 text-center text-slate-400 text-xs">
+                  No drivers found matching criteria
+                </div>
+              ) : (
+                filteredDrivers.map((d) => {
+                  const stats = driverStatsMap[d.id] || driverStatsMap[d.name] || {
+                    totalTrips: 0,
+                    completedTrips: 0,
+                    dutyHours: 0,
+                    totalBata: 0,
+                    operatingDates: new Set(),
+                  };
+
+                  return (
+                    <div
+                      key={d.id}
+                      className="bg-white rounded-[6px] border border-slate-200 p-3 shadow-xs space-y-2.5"
+                    >
+                      <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                        <div>
+                          <div className="font-semibold text-slate-900 text-xs">{d.name}</div>
+                          <div className="text-[10px] text-slate-400">{d.phone || "No phone"} • DL: {d.licenseNumber || "—"}</div>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0 text-center">
+                          <span className="px-2 py-0.5 rounded-[4px] bg-blue-50 text-blue-700 text-[10px] font-medium border border-blue-200">
+                            {stats.totalTrips} Trips
+                          </span>
+                          <span className="px-2 py-0.5 rounded-[4px] bg-slate-100 text-slate-700 text-[10px] font-medium border border-slate-200">
+                            {stats.operatingDates.size}d Active
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2 bg-slate-50/70 p-2 rounded-[6px] text-center border border-slate-100">
+                        <div>
+                          <div className="text-[9px] text-slate-400 uppercase font-medium">Duty Hours</div>
+                          <div className="text-xs font-semibold text-[#f16623]">{stats.dutyHours} hrs</div>
+                        </div>
+                        <div>
+                          <div className="text-[9px] text-slate-400 uppercase font-medium">Total Bata</div>
+                          <div className="text-xs font-semibold text-slate-900">{formatINR(stats.totalBata)}</div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-end pt-1 border-t border-slate-100">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedDriverId(d.id)}
+                          className="h-[30px] px-3 rounded-[4px] bg-orange-50 hover:bg-orange-100 text-[#f16623] font-medium text-xs cursor-pointer transition"
+                        >
+                          View Individual Report
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
             </div>
           </div>
         </div>

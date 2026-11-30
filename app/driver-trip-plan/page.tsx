@@ -390,7 +390,7 @@ export default function DriverTripPlanPage() {
         {/* Driver Selector & Search */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
           {/* Driver Switcher Dropdown */}
-          <div className="flex items-center gap-1.5 w-60">
+          <div className="flex items-center gap-1.5 w-full sm:w-60">
             <span className="text-xs text-slate-500 font-medium whitespace-nowrap">
               Driver:
             </span>

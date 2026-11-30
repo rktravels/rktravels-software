@@ -1311,96 +1311,165 @@ export default function LocationsPage() {
                 </div>
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs border-collapse">
-                  <thead>
-                    <tr className="border-b border-slate-200/80 bg-slate-50/80 text-[11px] font-medium text-slate-500 uppercase tracking-wider">
-                      <th className="py-2.5 px-3 w-10 text-center">#</th>
-                      <th className="py-2.5 px-3">Name</th>
-                      <th className="py-2.5 px-3">State</th>
-                      <th className="py-2.5 px-3">State Code</th>
-                      <th className="py-2.5 px-3 text-center">Status</th>
-                      <th className="py-2.5 px-3 text-right">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {paginatedLocations.map((loc, idx) => (
-                      <tr
-                        key={loc.id}
-                        className="hover:bg-slate-50/80 transition-colors group"
-                      >
-                        {/* Index */}
-                        <td className="py-2.5 px-3 text-center text-slate-400 text-[11px] font-mono">
-                          {startIndex + idx + 1}
-                        </td>
-
-                        {/* Name (City / Location) */}
-                        <td className="py-2.5 px-3">
-                          <span className="font-medium text-slate-900 text-xs">
-                            {loc.name}
-                          </span>
-                        </td>
-
-                        {/* State */}
-                        <td className="py-2.5 px-3">
-                          <span className="text-slate-800 text-[11px] font-medium">
-                            {loc.state}
-                          </span>
-                        </td>
-
-                        {/* State Code */}
-                        <td className="py-2.5 px-3">
-                          <span className="font-mono text-slate-800 bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded text-[10px]">
-                            {loc.stateCode}
-                          </span>
-                        </td>
-
-                        {/* Status (Active / Inactive) */}
-                        <td className="py-2.5 px-3 text-center">
-                          <span
-                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium border ${
-                              loc.isActive !== false
-                                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                : "bg-slate-100 text-slate-600 border-slate-200"
-                            }`}
-                          >
-                            <span
-                              className={`w-1.5 h-1.5 rounded-full ${
-                                loc.isActive !== false ? "bg-emerald-500" : "bg-slate-400"
-                              }`}
-                            />
-                            {loc.isActive !== false ? "Active" : "Inactive"}
-                          </span>
-                        </td>
-
-                        {/* Actions */}
-                        <td className="py-2.5 px-3 text-right">
-                          <div className="inline-flex items-center gap-1">
-                            <button
-                              type="button"
-                              onClick={() => handleOpenEditDrawer(loc)}
-                              className="h-[28px] px-2 rounded-[4px] text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-slate-200/70 inline-flex items-center gap-1 text-[11px] font-normal transition cursor-pointer"
-                              title="Edit Location"
-                            >
-                              <Edit2 className="w-3 h-3" />
-                              <span className="hidden sm:inline">Edit</span>
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => setDeletingLocation(loc)}
-                              className="h-[28px] w-[28px] rounded-[4px] text-slate-400 hover:text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 inline-flex items-center justify-center transition cursor-pointer"
-                              title="Delete Location"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </td>
+              <>
+                {/* Desktop Locations Table (Hidden on Mobile/Tablet) */}
+                <div className="hidden lg:block overflow-x-auto">
+                  <table className="w-full text-left text-xs border-collapse">
+                    <thead>
+                      <tr className="border-b border-slate-200/80 bg-slate-50/80 text-[11px] font-medium text-slate-500 uppercase tracking-wider">
+                        <th className="py-2.5 px-3 w-10 text-center">#</th>
+                        <th className="py-2.5 px-3">Name</th>
+                        <th className="py-2.5 px-3">State</th>
+                        <th className="py-2.5 px-3">State Code</th>
+                        <th className="py-2.5 px-3 text-center">Status</th>
+                        <th className="py-2.5 px-3 text-right">Actions</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {paginatedLocations.map((loc, idx) => (
+                        <tr
+                          key={loc.id}
+                          className="hover:bg-slate-50/80 transition-colors group"
+                        >
+                          {/* Index */}
+                          <td className="py-2.5 px-3 text-center text-slate-400 text-[11px] font-mono">
+                            {startIndex + idx + 1}
+                          </td>
+
+                          {/* Name (City / Location) */}
+                          <td className="py-2.5 px-3">
+                            <span className="font-medium text-slate-900 text-xs">
+                              {loc.name}
+                            </span>
+                          </td>
+
+                          {/* State */}
+                          <td className="py-2.5 px-3">
+                            <span className="text-slate-800 text-[11px] font-medium">
+                              {loc.state}
+                            </span>
+                          </td>
+
+                          {/* State Code */}
+                          <td className="py-2.5 px-3">
+                            <span className="font-mono text-slate-800 bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded text-[10px]">
+                              {loc.stateCode}
+                            </span>
+                          </td>
+
+                          {/* Status (Active / Inactive) */}
+                          <td className="py-2.5 px-3 text-center">
+                            <span
+                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium border ${
+                                loc.isActive !== false
+                                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                  : "bg-slate-100 text-slate-600 border-slate-200"
+                              }`}
+                            >
+                              <span
+                                className={`w-1.5 h-1.5 rounded-full ${
+                                  loc.isActive !== false ? "bg-emerald-500" : "bg-slate-400"
+                                }`}
+                              />
+                              {loc.isActive !== false ? "Active" : "Inactive"}
+                            </span>
+                          </td>
+
+                          {/* Actions */}
+                          <td className="py-2.5 px-3 text-right">
+                            <div className="inline-flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => handleOpenEditDrawer(loc)}
+                                className="h-[28px] px-2 rounded-[4px] text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-slate-200/70 inline-flex items-center gap-1 text-[11px] font-normal transition cursor-pointer"
+                                title="Edit Location"
+                              >
+                                <Edit2 className="w-3 h-3" />
+                                <span className="hidden sm:inline">Edit</span>
+                              </button>
+
+                              <button
+                                type="button"
+                                onClick={() => setDeletingLocation(loc)}
+                                className="h-[28px] w-[28px] rounded-[4px] text-slate-400 hover:text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 inline-flex items-center justify-center transition cursor-pointer"
+                                title="Delete Location"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Mobile & Tablet Card UI (Hidden on Desktop) */}
+                <div className="block lg:hidden p-2.5 sm:p-3 bg-slate-50/50 space-y-2.5">
+                  {paginatedLocations.map((loc, idx) => (
+                    <div
+                      key={loc.id}
+                      className="bg-white rounded-[6px] border border-slate-200 p-3 shadow-xs space-y-2"
+                    >
+                      <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                        <div className="flex items-center gap-2">
+                          <span className="w-6 h-6 rounded-full bg-orange-50 border border-orange-200 text-[#f16623] flex items-center justify-center text-[10px] font-mono font-medium">
+                            {startIndex + idx + 1}
+                          </span>
+                          <div>
+                            <span className="font-medium text-slate-900 text-xs">
+                              {loc.name}
+                            </span>
+                          </div>
+                        </div>
+                        <span
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium border ${
+                            loc.isActive !== false
+                              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                              : "bg-slate-100 text-slate-600 border-slate-200"
+                          }`}
+                        >
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${
+                              loc.isActive !== false ? "bg-emerald-500" : "bg-slate-400"
+                            }`}
+                          />
+                          {loc.isActive !== false ? "Active" : "Inactive"}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center justify-between text-xs text-slate-600 pt-0.5">
+                        <div className="flex items-center gap-1.5">
+                          <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                          <span>{loc.state}</span>
+                        </div>
+                        <span className="font-mono text-slate-800 bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded text-[10px]">
+                          Code: {loc.stateCode}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center justify-end gap-1.5 pt-2 border-t border-slate-100">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEditDrawer(loc)}
+                          className="h-[30px] px-2.5 rounded-[4px] text-slate-700 hover:text-slate-900 bg-slate-50 hover:bg-slate-100 border border-slate-200 inline-flex items-center gap-1 text-xs font-normal transition cursor-pointer"
+                        >
+                          <Edit2 className="w-3.5 h-3.5" />
+                          <span>Edit</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeletingLocation(loc)}
+                          className="h-[30px] px-2.5 rounded-[4px] text-rose-600 hover:bg-rose-50 border border-rose-200 inline-flex items-center gap-1 text-xs font-normal transition cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Delete</span>
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </>
             )}
 
             {/* Pagination Controls (Strict Limit: 24 per page) */}

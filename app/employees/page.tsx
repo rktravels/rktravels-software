@@ -517,47 +517,185 @@ export default function EmployeesPage() {
             )}
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-slate-600">
-              <thead className="bg-slate-50/80 text-[10px] uppercase tracking-wider text-slate-500 font-medium border-b border-slate-200">
-                <tr>
-                  <th className="py-2 px-3 w-10 text-center font-medium">#</th>
-                  <th className="py-2 px-3 font-medium w-12">Photo</th>
-                  <th className="py-2 px-3 font-medium">Employee Name</th>
-                  <th className="py-2 px-3 font-medium">Mobile Number</th>
-                  <th className="py-2 px-3 font-medium">Assigned Travels</th>
-                  <th className="py-2 px-3 font-medium">Email</th>
-                  <th className="py-2 px-3 font-medium">City & Address</th>
-                  <th className="py-2 px-3 font-medium">Compensation</th>
-                  <th className="py-2 px-3 font-medium">Accepted Leaves</th>
-                  <th className="py-2 px-3 font-medium">Added Date</th>
-                  <th className="py-2 px-3 text-right font-medium">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filteredEmployees.map((emp, index) => {
-                  let dateStr = "Just now";
-                  if (emp.createdAt && typeof emp.createdAt.toDate === "function") {
-                    dateStr = emp.createdAt.toDate().toLocaleDateString("en-IN", {
-                      day: "2-digit",
-                      month: "short",
-                      year: "numeric",
-                    });
-                  }
+          <>
+            {/* Desktop Employees Table (Hidden on Mobile/Tablet) */}
+            <div className="hidden lg:block overflow-x-auto">
+              <table className="w-full text-left text-xs text-slate-600">
+                <thead className="bg-slate-50/80 text-[10px] uppercase tracking-wider text-slate-500 font-medium border-b border-slate-200">
+                  <tr>
+                    <th className="py-2 px-3 w-10 text-center font-medium">#</th>
+                    <th className="py-2 px-3 font-medium w-12">Photo</th>
+                    <th className="py-2 px-3 font-medium">Employee Name</th>
+                    <th className="py-2 px-3 font-medium">Mobile Number</th>
+                    <th className="py-2 px-3 font-medium">Assigned Travels</th>
+                    <th className="py-2 px-3 font-medium">Email</th>
+                    <th className="py-2 px-3 font-medium">City & Address</th>
+                    <th className="py-2 px-3 font-medium">Compensation</th>
+                    <th className="py-2 px-3 font-medium">Accepted Leaves</th>
+                    <th className="py-2 px-3 font-medium">Added Date</th>
+                    <th className="py-2 px-3 text-right font-medium">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filteredEmployees.map((emp, index) => {
+                    let dateStr = "Just now";
+                    if (emp.createdAt && typeof emp.createdAt.toDate === "function") {
+                      dateStr = emp.createdAt.toDate().toLocaleDateString("en-IN", {
+                        day: "2-digit",
+                        month: "short",
+                        year: "numeric",
+                      });
+                    }
 
-                  return (
-                    <tr
-                      key={emp.id}
-                      className="hover:bg-orange-50/30 transition-colors group"
-                    >
-                      <td className="py-2 px-3 text-center text-slate-400 font-mono text-[11px] font-normal">
-                        {index + 1}
-                      </td>
+                    return (
+                      <tr
+                        key={emp.id}
+                        className="hover:bg-orange-50/30 transition-colors group"
+                      >
+                        <td className="py-2 px-3 text-center text-slate-400 font-mono text-[11px] font-normal">
+                          {index + 1}
+                        </td>
 
-                      {/* Photo / Avatar */}
-                      <td className="py-2 px-3">
+                        {/* Photo / Avatar */}
+                        <td className="py-2 px-3">
+                          {emp.photoUrl ? (
+                            <div className="w-8 h-8 rounded-[6px] overflow-hidden border border-slate-200 bg-slate-100 shadow-2xs">
+                              <img
+                                src={emp.photoUrl}
+                                alt={emp.name}
+                                className="w-full h-full object-cover"
+                                loading="lazy"
+                              />
+                            </div>
+                          ) : (
+                            <div className="w-8 h-8 rounded-[6px] bg-[#f16623]/10 text-[#f16623] border border-[#f16623]/20 flex items-center justify-center font-medium text-xs">
+                              {emp.name.charAt(0).toUpperCase()}
+                            </div>
+                          )}
+                        </td>
+
+                        {/* Name */}
+                        <td className="py-2 px-3">
+                          <span className="font-medium text-slate-900 text-xs block">
+                            {emp.name}
+                          </span>
+                        </td>
+
+                        {/* Mobile */}
+                        <td className="py-2 px-3">
+                          <span className="font-mono text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded-[3px] text-[11px] font-normal">
+                            {emp.mobile}
+                          </span>
+                        </td>
+
+                        {/* Assigned Travels */}
+                        <td className="py-2 px-3">
+                          {emp.travelName ? (
+                            <span className="px-2 py-0.5 rounded-[4px] bg-orange-50 text-[#f16623] border border-[#f16623]/20 font-medium text-[11px] inline-flex items-center gap-1 max-w-[140px] truncate">
+                              <Route className="w-3 h-3 shrink-0" />
+                              <span className="truncate">{emp.travelName}</span>
+                            </span>
+                          ) : (
+                            <span className="text-slate-400 text-[10px] italic">
+                              Unassigned
+                            </span>
+                          )}
+                        </td>
+
+                        {/* Email */}
+                        <td className="py-2 px-3 text-slate-500 text-[11px] font-normal">
+                          {emp.email || (
+                            <span className="text-slate-300 italic text-[10px]">—</span>
+                          )}
+                        </td>
+
+                        {/* City & Address */}
+                        <td className="py-2 px-3 max-w-[180px]">
+                          <div className="flex flex-col">
+                            <span className="font-medium text-slate-800 text-xs flex items-center gap-1">
+                              <MapPin className="w-3 h-3 text-[#f16623]" />
+                              {emp.city}
+                            </span>
+                            <span className="text-[10px] text-slate-400 font-normal truncate" title={emp.address}>
+                              {emp.address}
+                            </span>
+                          </div>
+                        </td>
+
+                        {/* Compensation (Monthly / Daily) */}
+                        <td className="py-2 px-3">
+                          <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[4px] bg-slate-100 text-slate-800 text-[11px] font-normal border border-slate-200/80">
+                            <span className="font-mono font-medium text-slate-900">
+                              ₹{Number(emp.salaryAmount).toLocaleString("en-IN")}
+                            </span>
+                            <span className="text-[10px] text-slate-500">
+                              /{emp.salaryType === "Monthly" ? "mo" : "day"}
+                            </span>
+                          </div>
+                        </td>
+
+                        {/* Accepted Leaves */}
+                        <td className="py-2 px-3">
+                          <span className="px-1.5 py-0.5 rounded-[3px] bg-orange-50 text-[#f16623] border border-[#f16623]/20 text-[10px] font-medium">
+                            {emp.acceptedLeaves || "0"}
+                          </span>
+                        </td>
+
+                        {/* Added Date */}
+                        <td className="py-2 px-3 text-slate-400 text-[10px] font-normal">
+                          {dateStr}
+                        </td>
+
+                        {/* Actions */}
+                        <td className="py-2 px-3 text-right">
+                          <div className="flex items-center justify-end gap-1">
+                            <a
+                              href={`tel:${emp.mobile}`}
+                              className="h-[28px] max-h-[34px] px-2 rounded-[6px] bg-slate-50 hover:bg-emerald-50 text-slate-600 hover:text-emerald-700 border border-slate-200 hover:border-emerald-200 text-[11px] inline-flex items-center gap-1 font-normal transition"
+                              title="Call employee"
+                            >
+                              <PhoneCall className="w-3 h-3" />
+                              <span className="hidden sm:inline">Call</span>
+                            </a>
+
+                            <button
+                              type="button"
+                              onClick={() => handleDelete(emp.id, emp.name)}
+                              className="h-[28px] max-h-[34px] w-[28px] rounded-[6px] text-slate-400 hover:text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 flex items-center justify-center transition cursor-pointer"
+                              title="Delete employee"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile & Tablet Card UI (Hidden on Desktop) */}
+            <div className="block lg:hidden p-2.5 sm:p-3 bg-slate-50/50 space-y-2.5">
+              {filteredEmployees.map((emp, index) => {
+                let dateStr = "Just now";
+                if (emp.createdAt && typeof emp.createdAt.toDate === "function") {
+                  dateStr = emp.createdAt.toDate().toLocaleDateString("en-IN", {
+                    day: "2-digit",
+                    month: "short",
+                    year: "numeric",
+                  });
+                }
+
+                return (
+                  <div
+                    key={emp.id}
+                    className="bg-white rounded-[6px] border border-slate-200 p-3 shadow-xs space-y-2.5"
+                  >
+                    <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                      <div className="flex items-center gap-2.5">
                         {emp.photoUrl ? (
-                          <div className="w-8 h-8 rounded-[6px] overflow-hidden border border-slate-200 bg-slate-100 shadow-2xs">
+                          <div className="w-9 h-9 rounded-[6px] overflow-hidden border border-slate-200 bg-slate-100 shrink-0">
                             <img
                               src={emp.photoUrl}
                               alt={emp.name}
@@ -566,112 +704,103 @@ export default function EmployeesPage() {
                             />
                           </div>
                         ) : (
-                          <div className="w-8 h-8 rounded-[6px] bg-[#f16623]/10 text-[#f16623] border border-[#f16623]/20 flex items-center justify-center font-medium text-xs">
+                          <div className="w-9 h-9 rounded-[6px] bg-[#f16623]/10 text-[#f16623] border border-[#f16623]/20 flex items-center justify-center font-medium text-sm shrink-0">
                             {emp.name.charAt(0).toUpperCase()}
                           </div>
                         )}
-                      </td>
-
-                      {/* Name */}
-                      <td className="py-2 px-3">
-                        <span className="font-medium text-slate-900 text-xs block">
-                          {emp.name}
-                        </span>
-                      </td>
-
-                      {/* Mobile */}
-                      <td className="py-2 px-3">
-                        <span className="font-mono text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded-[3px] text-[11px] font-normal">
-                          {emp.mobile}
-                        </span>
-                      </td>
-
-                      {/* Assigned Travels */}
-                      <td className="py-2 px-3">
-                        {emp.travelName ? (
-                          <span className="px-2 py-0.5 rounded-[4px] bg-orange-50 text-[#f16623] border border-[#f16623]/20 font-medium text-[11px] inline-flex items-center gap-1 max-w-[140px] truncate">
-                            <Route className="w-3 h-3 shrink-0" />
-                            <span className="truncate">{emp.travelName}</span>
+                        <div>
+                          <span className="font-semibold text-slate-900 text-xs block leading-tight">
+                            {emp.name}
                           </span>
-                        ) : (
-                          <span className="text-slate-400 text-[10px] italic">
-                            Unassigned
-                          </span>
-                        )}
-                      </td>
-
-                      {/* Email */}
-                      <td className="py-2 px-3 text-slate-500 text-[11px] font-normal">
-                        {emp.email || (
-                          <span className="text-slate-300 italic text-[10px]">—</span>
-                        )}
-                      </td>
-
-                      {/* City & Address */}
-                      <td className="py-2 px-3 max-w-[180px]">
-                        <div className="flex flex-col">
-                          <span className="font-medium text-slate-800 text-xs flex items-center gap-1">
-                            <MapPin className="w-3 h-3 text-[#f16623]" />
-                            {emp.city}
-                          </span>
-                          <span className="text-[10px] text-slate-400 font-normal truncate" title={emp.address}>
-                            {emp.address}
+                          <span className="text-[10px] text-slate-400 font-mono">
+                            #{index + 1} • Added: {dateStr}
                           </span>
                         </div>
-                      </td>
+                      </div>
 
-                      {/* Compensation (Monthly / Daily) */}
-                      <td className="py-2 px-3">
-                        <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[4px] bg-slate-100 text-slate-800 text-[11px] font-normal border border-slate-200/80">
-                          <span className="font-mono font-medium text-slate-900">
+                      {emp.travelName ? (
+                        <span className="px-2 py-0.5 rounded-[4px] bg-orange-50 text-[#f16623] border border-[#f16623]/20 font-medium text-[10px] inline-flex items-center gap-1 max-w-[120px] truncate">
+                          <Route className="w-3 h-3 shrink-0" />
+                          <span className="truncate">{emp.travelName}</span>
+                        </span>
+                      ) : (
+                        <span className="text-slate-400 text-[10px] italic">Unassigned</span>
+                      )}
+                    </div>
+
+                    <div className="text-xs space-y-1.5">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] text-slate-400 uppercase font-medium">Contact</span>
+                        <a
+                          href={`tel:${emp.mobile}`}
+                          className="font-mono text-slate-800 hover:text-[#f16623] flex items-center gap-1 text-[11px] transition"
+                        >
+                          <Phone className="w-3 h-3 text-slate-400" />
+                          <span>{emp.mobile}</span>
+                        </a>
+                      </div>
+
+                      {emp.email && (
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] text-slate-400 uppercase font-medium">Email</span>
+                          <span className="text-slate-600 text-[11px] truncate max-w-[180px]">{emp.email}</span>
+                        </div>
+                      )}
+
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] text-slate-400 uppercase font-medium">Location</span>
+                        <div className="text-right text-[11px] text-slate-700">
+                          <span>{emp.city}</span>
+                          {emp.address && (
+                            <span className="text-[10px] text-slate-400 block truncate max-w-[180px]">
+                              {emp.address}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between bg-slate-50 p-2 rounded-[4px] border border-slate-100">
+                        <div>
+                          <span className="text-[9px] text-slate-400 uppercase font-medium block">Salary</span>
+                          <span className="font-mono font-medium text-slate-900 text-xs">
                             ₹{Number(emp.salaryAmount).toLocaleString("en-IN")}
-                          </span>
-                          <span className="text-[10px] text-slate-500">
-                            /{emp.salaryType === "Monthly" ? "mo" : "day"}
+                            <span className="text-[10px] font-normal text-slate-500">
+                              /{emp.salaryType === "Monthly" ? "mo" : "day"}
+                            </span>
                           </span>
                         </div>
-                      </td>
-
-                      {/* Accepted Leaves */}
-                      <td className="py-2 px-3">
-                        <span className="px-1.5 py-0.5 rounded-[3px] bg-orange-50 text-[#f16623] border border-[#f16623]/20 text-[10px] font-medium">
-                          {emp.acceptedLeaves || "0"}
-                        </span>
-                      </td>
-
-                      {/* Added Date */}
-                      <td className="py-2 px-3 text-slate-400 text-[10px] font-normal">
-                        {dateStr}
-                      </td>
-
-                      {/* Actions */}
-                      <td className="py-2 px-3 text-right">
-                        <div className="flex items-center justify-end gap-1">
-                          <a
-                            href={`tel:${emp.mobile}`}
-                            className="h-[28px] max-h-[34px] px-2 rounded-[6px] bg-slate-50 hover:bg-emerald-50 text-slate-600 hover:text-emerald-700 border border-slate-200 hover:border-emerald-200 text-[11px] inline-flex items-center gap-1 font-normal transition"
-                            title="Call employee"
-                          >
-                            <PhoneCall className="w-3 h-3" />
-                            <span className="hidden sm:inline">Call</span>
-                          </a>
-
-                          <button
-                            type="button"
-                            onClick={() => handleDelete(emp.id, emp.name)}
-                            className="h-[28px] max-h-[34px] w-[28px] rounded-[6px] text-slate-400 hover:text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 flex items-center justify-center transition cursor-pointer"
-                            title="Delete employee"
-                          >
-                            <Trash2 className="w-3 h-3" />
-                          </button>
+                        <div className="text-right">
+                          <span className="text-[9px] text-slate-400 uppercase font-medium block">Leaves Allowed</span>
+                          <span className="text-xs font-medium text-[#f16623]">
+                            {emp.acceptedLeaves || "0"} days
+                          </span>
                         </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                      </div>
+                    </div>
+
+                    {/* Actions */}
+                    <div className="flex items-center justify-end gap-1.5 pt-2 border-t border-slate-100">
+                      <a
+                        href={`tel:${emp.mobile}`}
+                        className="h-[30px] px-3 rounded-[4px] bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-normal inline-flex items-center gap-1 transition"
+                      >
+                        <PhoneCall className="w-3.5 h-3.5" />
+                        <span>Call</span>
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(emp.id, emp.name)}
+                        className="h-[30px] px-2.5 rounded-[4px] text-rose-600 hover:bg-rose-50 border border-rose-200 text-xs font-normal inline-flex items-center gap-1 transition cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Delete</span>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </>
         )}
       </div>
 

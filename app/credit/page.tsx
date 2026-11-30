@@ -707,7 +707,8 @@ export default function CreditPage() {
                         </span>
                       </div>
 
-                      <div className="overflow-x-auto border border-slate-200 rounded-[6px] bg-white">
+                      {/* Desktop Table (Hidden on Mobile/Tablet) */}
+                      <div className="hidden lg:block overflow-x-auto border border-slate-200 rounded-[6px] bg-white">
                         <table className="w-full text-left text-xs">
                           <thead>
                             <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 text-[10px] uppercase tracking-wider font-medium">
@@ -832,6 +833,104 @@ export default function CreditPage() {
                           </tbody>
                         </table>
                       </div>
+
+                      {/* Mobile & Tablet Card UI (Hidden on Desktop) */}
+                      <div className="block lg:hidden space-y-2.5">
+                        {comp.bookings.map((b) => {
+                          const totalBill =
+                            Number(b.grossAmount) || Number(b.netAmount) || 0;
+                          const paid = Number(b.receivedAmount) || 0;
+                          const balance =
+                            b.balanceAmount ?? Math.max(0, totalBill - paid);
+
+                          return (
+                            <div
+                              key={b.id}
+                              className="bg-white rounded-[6px] border border-slate-200 p-3 shadow-xs space-y-2.5"
+                            >
+                              <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                                <div>
+                                  <span className="font-mono font-medium text-xs text-[#f16623]">
+                                    {b.bookingNumber}
+                                  </span>
+                                  <div className="text-[10px] text-slate-400 flex items-center gap-1 mt-0.5">
+                                    <Calendar className="w-3 h-3 text-slate-400" />
+                                    <span>{b.startDate || "N/A"} {b.startTime || ""}</span>
+                                  </div>
+                                </div>
+                                <span
+                                  className={`px-2 py-0.5 rounded-[4px] text-[10px] font-medium border ${
+                                    b.paymentStatus === "Unpaid"
+                                      ? "bg-red-50 text-red-700 border-red-200"
+                                      : b.paymentStatus === "Partial"
+                                      ? "bg-amber-50 text-amber-700 border-amber-200"
+                                      : "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                  }`}
+                                >
+                                  {b.paymentStatus || "Unpaid"}
+                                </span>
+                              </div>
+
+                              <div className="text-xs space-y-1">
+                                <div className="font-medium text-slate-800">
+                                  {b.travelerName || "Direct Passenger"}
+                                </div>
+                                <div className="text-[11px] text-slate-600 flex items-center gap-1">
+                                  <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
+                                  <span className="truncate">
+                                    {b.fromLocation || "Pickup"} → {b.toLocation || "Drop"}
+                                  </span>
+                                </div>
+                                <div className="text-[10px] text-slate-500 flex items-center gap-2 pt-0.5">
+                                  <span className="flex items-center gap-1">
+                                    <Car className="w-3 h-3 text-slate-400" />
+                                    {b.vehicleNumber || b.vehicleCategoryName || "Unassigned"}
+                                  </span>
+                                  {b.driverName && (
+                                    <span>• {b.driverName}</span>
+                                  )}
+                                </div>
+                              </div>
+
+                              {/* Financial Summary */}
+                              <div className="grid grid-cols-3 gap-2 bg-slate-50/70 p-2 rounded-[6px] text-center border border-slate-100">
+                                <div>
+                                  <div className="text-[9px] text-slate-400 uppercase font-medium">Billed</div>
+                                  <div className="text-xs font-mono font-medium text-slate-700">₹{totalBill.toLocaleString("en-IN")}</div>
+                                </div>
+                                <div>
+                                  <div className="text-[9px] text-slate-400 uppercase font-medium">Collected</div>
+                                  <div className="text-xs font-mono font-medium text-emerald-600">₹{paid.toLocaleString("en-IN")}</div>
+                                </div>
+                                <div>
+                                  <div className="text-[9px] text-slate-400 uppercase font-medium">Balance Due</div>
+                                  <div className="text-xs font-mono font-medium text-amber-600">₹{balance.toLocaleString("en-IN")}</div>
+                                </div>
+                              </div>
+
+                              {/* Card Actions */}
+                              <div className="flex items-center justify-end gap-2 pt-1 border-t border-slate-100">
+                                <button
+                                  type="button"
+                                  onClick={() => setHistoryBooking(b)}
+                                  className="h-[30px] px-2.5 rounded-[6px] border border-slate-200 bg-white text-slate-600 hover:text-slate-900 text-xs flex items-center gap-1 transition"
+                                >
+                                  <History className="w-3.5 h-3.5" />
+                                  <span>History</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenCollectModal(b)}
+                                  className="h-[30px] px-3 rounded-[6px] bg-[#f16623] hover:bg-[#d9551a] text-white text-xs font-medium flex items-center gap-1.5 transition shadow-xs"
+                                >
+                                  <Banknote className="w-3.5 h-3.5" />
+                                  <span>Collect Payment</span>
+                                </button>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
                     </div>
                   )}
                 </div>
@@ -844,7 +943,8 @@ export default function CreditPage() {
       {/* Tab 2: All Pending Bookings Flat List */}
       {!loading && activeTab === "all_bookings" && (
         <div className="bg-white rounded-[6px] border border-slate-200 overflow-hidden shadow-xs">
-          <div className="overflow-x-auto">
+          {/* Desktop Table (Hidden on Mobile/Tablet) */}
+          <div className="hidden lg:block overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 text-[10px] uppercase tracking-wider font-medium">
@@ -955,6 +1055,107 @@ export default function CreditPage() {
                 )}
               </tbody>
             </table>
+          </div>
+
+          {/* Mobile & Tablet Card UI (Hidden on Desktop) */}
+          <div className="block lg:hidden p-3 bg-slate-50/50 space-y-3">
+            {filteredBookings.length === 0 ? (
+              <div className="py-8 text-center text-slate-400 text-xs">
+                No pending payment trips found matching your search.
+              </div>
+            ) : (
+              filteredBookings.map((b) => {
+                const totalBill =
+                  Number(b.grossAmount) || Number(b.netAmount) || 0;
+                const paid = Number(b.receivedAmount) || 0;
+                const balance =
+                  b.balanceAmount ?? Math.max(0, totalBill - paid);
+
+                return (
+                  <div
+                    key={b.id}
+                    className="bg-white rounded-[6px] border border-slate-200 p-3 shadow-xs space-y-2.5"
+                  >
+                    <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                      <div>
+                        <div className="font-mono font-medium text-xs text-[#f16623]">
+                          {b.bookingNumber}
+                        </div>
+                        <div className="text-[10px] text-slate-400 mt-0.5">
+                          {b.startDate || "N/A"}
+                        </div>
+                      </div>
+                      <span
+                        className={`px-2 py-0.5 rounded-[4px] text-[10px] font-medium border ${
+                          b.paymentStatus === "Unpaid"
+                            ? "bg-red-50 text-red-700 border-red-200"
+                            : "bg-amber-50 text-amber-700 border-amber-200"
+                        }`}
+                      >
+                        {b.paymentStatus || "Unpaid"}
+                      </span>
+                    </div>
+
+                    <div className="text-xs space-y-1">
+                      <div className="font-medium text-slate-800">
+                        {b.customerName || b.companyName || "Direct Customer"}
+                      </div>
+                      <div className="text-[11px] text-slate-600 flex items-center gap-1">
+                        <span className="font-medium text-slate-700">{b.travelerName || "Traveler"}:</span>
+                        <span className="truncate text-slate-500">
+                          {b.fromLocation} → {b.toLocation}
+                        </span>
+                      </div>
+                      <div className="text-[10px] text-slate-500 flex items-center gap-2 pt-0.5">
+                        <span className="flex items-center gap-1">
+                          <Car className="w-3 h-3 text-slate-400" />
+                          {b.vehicleNumber || b.vehicleCategoryName || "Unassigned"}
+                        </span>
+                        {b.driverName && (
+                          <span>• {b.driverName}</span>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Financial Summary */}
+                    <div className="grid grid-cols-3 gap-2 bg-slate-50/70 p-2 rounded-[6px] text-center border border-slate-100">
+                      <div>
+                        <div className="text-[9px] text-slate-400 uppercase font-medium">Billed</div>
+                        <div className="text-xs font-mono font-medium text-slate-700">₹{totalBill.toLocaleString("en-IN")}</div>
+                      </div>
+                      <div>
+                        <div className="text-[9px] text-slate-400 uppercase font-medium">Collected</div>
+                        <div className="text-xs font-mono font-medium text-emerald-600">₹{paid.toLocaleString("en-IN")}</div>
+                      </div>
+                      <div>
+                        <div className="text-[9px] text-slate-400 uppercase font-medium">Balance Due</div>
+                        <div className="text-xs font-mono font-medium text-amber-600">₹{balance.toLocaleString("en-IN")}</div>
+                      </div>
+                    </div>
+
+                    {/* Actions */}
+                    <div className="flex items-center justify-end gap-2 pt-1 border-t border-slate-100">
+                      <button
+                        type="button"
+                        onClick={() => setHistoryBooking(b)}
+                        className="h-[30px] px-2.5 rounded-[6px] border border-slate-200 bg-white text-slate-600 hover:text-slate-900 text-xs flex items-center gap-1 transition"
+                      >
+                        <History className="w-3.5 h-3.5" />
+                        <span>History</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenCollectModal(b)}
+                        className="h-[30px] px-3 rounded-[6px] bg-[#f16623] hover:bg-[#d9551a] text-white text-xs font-medium flex items-center gap-1.5 transition shadow-xs"
+                      >
+                        <Banknote className="w-3.5 h-3.5" />
+                        <span>Collect Payment</span>
+                      </button>
+                    </div>
+                  </div>
+                );
+              })
+            )}
           </div>
         </div>
       )}

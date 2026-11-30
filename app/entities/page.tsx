@@ -1249,7 +1249,9 @@ export default function EntitiesPage() {
                 </button>
               </div>
             ) : (
-              <div className="overflow-x-auto">
+              <>
+                {/* Desktop Table View (lg and above) */}
+                <div className="hidden lg:block overflow-x-auto">
                 <table className="w-full text-left text-xs text-slate-600">
                   <thead className="bg-slate-50/80 text-[10px] uppercase tracking-wider text-slate-500 font-medium border-b border-slate-200">
                     <tr>
@@ -1411,6 +1413,142 @@ export default function EntitiesPage() {
                   </tbody>
                 </table>
               </div>
+
+              {/* Mobile & Tablet Card View (< lg screens) */}
+              <div className="block lg:hidden p-2.5 sm:p-3 bg-slate-50/50 space-y-3">
+                {paginatedEntities.map((entity, index) => {
+                  const hasLogo = !!entity.logoUrl;
+
+                  return (
+                    <div
+                      key={`entity-card-${entity.id}`}
+                      className="bg-white rounded-[8px] border border-slate-200 shadow-2xs p-3.5 space-y-3 transition hover:shadow-xs hover:border-[#f16623]/30"
+                    >
+                      {/* Header: Logo, Name & Status */}
+                      <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-2.5">
+                        <div className="flex items-center gap-2.5">
+                          {hasLogo ? (
+                            <img
+                              src={entity.logoUrl}
+                              alt="Logo"
+                              className="w-9 h-9 rounded-[4px] object-contain border border-slate-200 bg-white shrink-0"
+                            />
+                          ) : (
+                            <div className="w-9 h-9 rounded-[4px] bg-[#f16623]/10 text-[#f16623] flex items-center justify-center font-bold text-sm shrink-0">
+                              {entity.legalName.charAt(0).toUpperCase()}
+                            </div>
+                          )}
+                          <div>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span className="font-semibold text-slate-900 text-xs">
+                                {entity.legalName}
+                              </span>
+                              {entity.entityCode && (
+                                <span className="font-mono text-[10px] text-slate-600 bg-slate-100 px-1.5 py-0.2 rounded border border-slate-200">
+                                  {entity.entityCode}
+                                </span>
+                              )}
+                            </div>
+                            {entity.tradeName && (
+                              <span className="text-[10px] text-slate-400 block font-normal">
+                                Trade: {entity.tradeName}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        <span
+                          className={`inline-flex items-center px-2 py-0.5 rounded-[4px] text-[10px] font-medium border shrink-0 ${
+                            entity.isActive !== false
+                              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                              : "bg-slate-100 text-slate-500 border-slate-200"
+                          }`}
+                        >
+                          {entity.isActive !== false ? "Active" : "Inactive"}
+                        </span>
+                      </div>
+
+                      {/* Details Grid */}
+                      <div className="grid grid-cols-2 gap-2 text-xs text-slate-600">
+                        <div>
+                          <span className="text-[10px] text-slate-400 block uppercase">Phone &amp; Email</span>
+                          {entity.phoneForPrint || entity.mobileNumber ? (
+                            <a
+                              href={`tel:${entity.phoneForPrint || entity.mobileNumber}`}
+                              className="font-mono text-[11px] text-slate-800 hover:text-[#f16623] font-medium block"
+                            >
+                              {entity.phoneForPrint || entity.mobileNumber}
+                            </a>
+                          ) : (
+                            <span className="text-slate-400 text-[11px]">—</span>
+                          )}
+                          {entity.emailForPrint && (
+                            <span className="text-[10px] text-slate-500 block truncate">
+                              {entity.emailForPrint}
+                            </span>
+                          )}
+                        </div>
+
+                        <div>
+                          <span className="text-[10px] text-slate-400 block uppercase">City &amp; State</span>
+                          <span className="font-medium text-slate-800 text-[11px] block">
+                            {entity.city || "—"}
+                          </span>
+                          <span className="text-[10px] text-slate-400 block">
+                            {entity.supplierState || "—"}
+                          </span>
+                        </div>
+
+                        <div className="col-span-2 flex items-center gap-2 flex-wrap">
+                          <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-medium border border-slate-200">
+                            {entity.bankAccounts?.length || 0} Bank Accounts
+                          </span>
+                          <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-medium border border-slate-200">
+                            {entity.numberingSeries?.length || 0} Numbering Series
+                          </span>
+                          {(entity.paymentQrUrl || entity.qrCodeUrl || entity.bankAccounts?.some((b: any) => b.qrCodeUrl)) && (
+                            <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-medium inline-flex items-center gap-1">
+                              <QrCode className="w-3 h-3" />
+                              <span>Payment QR Configured</span>
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Actions */}
+                      <div className="pt-2 border-t border-slate-100 flex items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setViewingEntity(entity)}
+                          className="h-8 px-2.5 rounded-[6px] text-slate-700 hover:text-[#f16623] hover:bg-orange-50 border border-slate-200 inline-flex items-center gap-1.5 text-xs font-medium transition cursor-pointer"
+                        >
+                          <Eye className="w-3.5 h-3.5 text-slate-500" />
+                          <span>View</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEdit(entity)}
+                          className="h-8 px-2.5 rounded-[6px] text-slate-700 hover:text-slate-900 hover:bg-slate-100 border border-slate-200 inline-flex items-center gap-1.5 text-xs font-medium transition cursor-pointer"
+                        >
+                          <Edit2 className="w-3.5 h-3.5" />
+                          <span>Edit</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(entity)}
+                          className="h-8 px-2.5 rounded-[6px] text-rose-600 hover:bg-rose-50 border border-rose-200 inline-flex items-center gap-1.5 text-xs font-medium transition cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>Delete</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
             )}
 
             {/* Pagination Controls */}

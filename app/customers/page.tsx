@@ -291,7 +291,9 @@ export default function CustomersPage() {
             )}
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+            {/* Desktop Table View (lg and above) */}
+            <div className="hidden lg:block overflow-x-auto">
             <table className="w-full text-left text-xs text-slate-600">
               <thead className="bg-slate-50/80 text-[10px] uppercase tracking-wider text-slate-500 font-medium border-b border-slate-200">
                 <tr>
@@ -383,6 +385,101 @@ export default function CustomersPage() {
               </tbody>
             </table>
           </div>
+
+          {/* Mobile & Tablet Card View (< lg screens) */}
+          <div className="block lg:hidden p-2.5 sm:p-3 bg-slate-50/50 space-y-3">
+            {filteredCustomers.map((cust, index) => {
+              let dateStr = "Just now";
+              if (cust.createdAt && typeof cust.createdAt.toDate === "function") {
+                dateStr = cust.createdAt.toDate().toLocaleDateString("en-IN", {
+                  day: "2-digit",
+                  month: "short",
+                  year: "numeric",
+                });
+              }
+
+              return (
+                <div
+                  key={`cust-card-${cust.id}`}
+                  className="bg-white rounded-[8px] border border-slate-200 shadow-2xs p-3.5 space-y-3 transition hover:shadow-xs hover:border-[#f16623]/30"
+                >
+                  <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2.5">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-8 h-8 rounded-[4px] bg-[#f16623]/10 text-[#f16623] flex items-center justify-center font-bold text-xs shrink-0">
+                        {cust.name.charAt(0).toUpperCase()}
+                      </div>
+                      <div>
+                        <span className="font-semibold text-slate-900 block text-xs">
+                          {cust.name}
+                        </span>
+                        <span className="text-[10px] text-slate-400">
+                          Added: {dateStr}
+                        </span>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(cust.id, cust.name)}
+                      className="h-8 w-8 rounded-[6px] text-slate-400 hover:text-rose-600 hover:bg-rose-50 border border-slate-200 hover:border-rose-200 flex items-center justify-center transition cursor-pointer"
+                      title="Delete customer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-slate-600">
+                    <div>
+                      <span className="text-[10px] text-slate-400 block uppercase">Mobile</span>
+                      <a
+                        href={`tel:${cust.mobile}`}
+                        className="font-mono text-slate-800 hover:text-[#f16623] font-medium text-[11px] inline-flex items-center gap-1 mt-0.5"
+                      >
+                        <PhoneCall className="w-3 h-3 text-slate-400" />
+                        <span>{cust.mobile}</span>
+                      </a>
+                    </div>
+
+                    <div>
+                      <span className="text-[10px] text-slate-400 block uppercase">Email Address</span>
+                      {cust.email ? (
+                        <a
+                          href={`mailto:${cust.email}`}
+                          className="text-slate-800 hover:text-[#f16623] text-[11px] inline-flex items-center gap-1 mt-0.5 truncate max-w-full"
+                        >
+                          <Mail className="w-3 h-3 text-slate-400 shrink-0" />
+                          <span className="truncate">{cust.email}</span>
+                        </a>
+                      ) : (
+                        <span className="text-slate-400 italic text-[11px] mt-0.5 block">No email</span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="pt-2 border-t border-slate-100 flex items-center justify-end gap-2">
+                    <a
+                      href={`tel:${cust.mobile}`}
+                      className="h-8 px-3 rounded-[6px] bg-slate-50 hover:bg-emerald-50 text-slate-700 hover:text-emerald-700 border border-slate-200 inline-flex items-center gap-1.5 text-xs font-medium transition cursor-pointer"
+                    >
+                      <PhoneCall className="w-3.5 h-3.5 text-emerald-600" />
+                      <span>Call</span>
+                    </a>
+
+                    {cust.email && (
+                      <a
+                        href={`mailto:${cust.email}`}
+                        className="h-8 px-3 rounded-[6px] bg-slate-50 hover:bg-sky-50 text-slate-700 hover:text-sky-700 border border-slate-200 inline-flex items-center gap-1.5 text-xs font-medium transition cursor-pointer"
+                      >
+                        <Mail className="w-3.5 h-3.5 text-sky-600" />
+                        <span>Email</span>
+                      </a>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </>
         )}
       </div>
 

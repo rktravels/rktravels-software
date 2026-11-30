@@ -1176,7 +1176,9 @@ interface CompanyOptionItem {
             )}
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+            {/* Desktop Table View (lg and above) */}
+            <div className="hidden lg:block overflow-x-auto">
             <table className="w-full text-left text-xs text-slate-600">
               <thead className="bg-slate-50/80 text-[10px] uppercase tracking-wider text-slate-500 font-medium border-b border-slate-200">
                 <tr>
@@ -1305,6 +1307,121 @@ interface CompanyOptionItem {
               </tbody>
             </table>
           </div>
+
+          {/* Mobile & Tablet Card View (< lg screens) */}
+          <div className="block lg:hidden p-2.5 sm:p-3 bg-slate-50/50 space-y-3">
+            {currentTariffs.map((t, index) => {
+              const isFallback = t.customerName === "Standard";
+              const sampleRate =
+                t.localDuty?.packages?.[0]?.rates?.[t.selectedCategories?.[0]]?.baseFare ||
+                t.amount ||
+                "-";
+
+              return (
+                <div
+                  key={`tariff-card-${t.id}`}
+                  className="bg-white rounded-[8px] border border-slate-200 shadow-2xs p-3.5 space-y-3 transition hover:shadow-xs hover:border-[#f16623]/30"
+                >
+                  {/* Header: Customer / Tariff Name & Status */}
+                  <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-2.5">
+                    <div>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-semibold text-slate-900 text-xs">
+                          {t.customerName}
+                        </span>
+                        {isFallback && (
+                          <span className="px-1.5 py-0.2 rounded-[4px] text-[9px] font-medium bg-slate-100 text-slate-600 border border-slate-200">
+                            Global Fallback
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-[10px] text-slate-400 block mt-0.5">
+                        {t.tariffName}
+                      </span>
+                    </div>
+
+                    <span
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium border shrink-0 ${
+                        t.status === "Active"
+                          ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                          : "bg-slate-100 text-slate-600 border-slate-200"
+                      }`}
+                    >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          t.status === "Active" ? "bg-emerald-500" : "bg-slate-400"
+                        }`}
+                      />
+                      {t.status}
+                    </span>
+                  </div>
+
+                  {/* Details Grid */}
+                  <div className="grid grid-cols-2 gap-2 text-xs text-slate-600">
+                    <div>
+                      <span className="text-[10px] text-slate-400 block uppercase">Validity</span>
+                      <div className="flex items-center gap-1 text-[11px] font-medium text-slate-800 mt-0.5">
+                        <Calendar className="w-3 h-3 text-slate-400 shrink-0" />
+                        <span>{t.validFrom}</span>
+                        <span className="text-slate-400">→</span>
+                        <span>{t.validTo || "Open"}</span>
+                      </div>
+                    </div>
+
+                    <div>
+                      <span className="text-[10px] text-slate-400 block uppercase">Sample Base Fare</span>
+                      <span className="font-mono text-slate-900 font-bold text-xs bg-slate-100 px-2 py-0.5 rounded-[4px] border border-slate-200/70 inline-block mt-0.5">
+                        {sampleRate !== "-" ? `₹${Number(sampleRate).toLocaleString("en-IN")}` : "-"}
+                      </span>
+                    </div>
+
+                    <div className="col-span-2">
+                      <span className="text-[10px] text-slate-400 block uppercase mb-1">Categories Included</span>
+                      <div className="flex flex-wrap gap-1">
+                        {t.selectedCategories?.slice(0, 4).map((cat: string) => (
+                          <span
+                            key={cat}
+                            className="px-1.5 py-0.5 rounded-[4px] bg-slate-100 text-slate-700 text-[10px] font-normal border border-slate-200"
+                          >
+                            {cat}
+                          </span>
+                        ))}
+                        {t.selectedCategories?.length > 4 && (
+                          <span className="px-1.5 py-0.5 rounded-[4px] bg-orange-50 text-[#f16623] text-[10px] font-normal border border-[#f16623]/20">
+                            +{t.selectedCategories.length - 4} more
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Actions */}
+                  <div className="pt-2 border-t border-slate-100 flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleEditTariff(t)}
+                      className="h-8 px-2.5 rounded-[6px] text-slate-700 hover:text-[#f16623] hover:bg-orange-50 border border-slate-200 inline-flex items-center gap-1.5 text-xs font-medium transition cursor-pointer"
+                    >
+                      <Edit2 className="w-3.5 h-3.5" />
+                      <span>Edit Tariff</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleDeleteTariff(t.id, t.customerName, t.sourceCollection || "tariffs")
+                      }
+                      className="h-8 px-2.5 rounded-[6px] text-rose-600 hover:bg-rose-50 border border-rose-200 inline-flex items-center gap-1.5 text-xs font-medium transition cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Delete</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </>
         )}
 
         {/* Pagination Bar */}

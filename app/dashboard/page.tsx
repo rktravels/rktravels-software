@@ -37,6 +37,7 @@ import {
   AlertCircle,
   CheckCircle2,
   ChevronRight,
+  ChevronDown,
   SlidersHorizontal,
 } from "lucide-react";
 import {
@@ -981,30 +982,26 @@ export default function DashboardPage() {
       {/* ===================================================================== */}
       <div className="bg-white border border-slate-200/90 rounded-[6px] p-3 shadow-2xs space-y-3">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="flex items-center gap-1.5 flex-wrap">
+          <div className="flex items-center gap-2 flex-wrap w-full lg:w-auto">
             <div className="flex items-center gap-1.5 px-2.5 h-[34px] rounded-[6px] bg-slate-100 text-slate-700 text-xs font-medium shrink-0">
               <Calendar className="w-3.5 h-3.5 text-[#f16623]" />
               <span>Period:</span>
             </div>
 
-            {DATE_PRESET_BUTTONS.map((btn) => {
-              const isActive = datePreset === btn.id;
-              return (
-                <button
-                  key={btn.id}
-                  type="button"
-                  onClick={() => setDatePreset(btn.id)}
-                  className={`h-[34px] px-3 rounded-[6px] text-xs font-medium transition-all duration-150 cursor-pointer flex items-center gap-1.5 ${
-                    isActive
-                      ? "bg-[#f16623] text-white shadow-xs shadow-[#f16623]/25"
-                      : "bg-slate-50 border border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                  }`}
-                >
-                  {isActive && <Check className="w-3 h-3 stroke-[3]" />}
-                  <span>{btn.label}</span>
-                </button>
-              );
-            })}
+            <div className="relative inline-block w-full sm:w-56">
+              <select
+                value={datePreset}
+                onChange={(e) => setDatePreset(e.target.value as DashboardDatePreset)}
+                className="w-full h-[34px] pl-3 pr-8 rounded-[6px] border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 focus:outline-none focus:border-[#f16623] cursor-pointer appearance-none shadow-2xs transition"
+              >
+                {DATE_PRESET_BUTTONS.map((btn) => (
+                  <option key={btn.id} value={btn.id}>
+                    {btn.label}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            </div>
           </div>
 
           {/* Active Range Pill Badge */}
@@ -1388,8 +1385,8 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        {/* Bookings Table */}
-        <div className="overflow-x-auto min-h-[300px]">
+        {/* Desktop Bookings Table (Hidden on Mobile/Tablet) */}
+        <div className="hidden lg:block overflow-x-auto min-h-[300px]">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="bg-slate-50/80 border-b border-slate-200 text-[11px] font-medium text-slate-600">
@@ -1601,6 +1598,161 @@ export default function DashboardPage() {
               )}
             </tbody>
           </table>
+        </div>
+
+        {/* Mobile & Tablet Card UI (Hidden on Desktop) */}
+        <div className="block lg:hidden p-2.5 sm:p-3 bg-slate-50/50 space-y-3">
+          {loading ? (
+            <div className="py-12 text-center text-slate-400">
+              <Loader2 className="w-5 h-5 animate-spin mx-auto mb-2 text-[#f16623]" />
+              <span className="text-xs">Loading trips manifest...</span>
+            </div>
+          ) : displayedTableBookings.length === 0 ? (
+            <div className="py-12 text-center text-slate-400 bg-white rounded-[6px] border border-slate-200 p-4">
+              <CalendarCheck className="w-8 h-8 mx-auto mb-2 text-slate-300 stroke-1" />
+              <p className="text-xs font-medium text-slate-600">
+                No bookings found for {dateRange.label}
+              </p>
+              <p className="text-[11px] text-slate-400 mt-0.5">
+                Try selecting a different date range or clear search filters.
+              </p>
+              <button
+                type="button"
+                onClick={() => setDatePreset("this_month")}
+                className="mt-3 px-3 py-1.5 rounded-[5px] bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium transition cursor-pointer"
+              >
+                View This Month
+              </button>
+            </div>
+          ) : (
+            displayedTableBookings.map((b) => {
+              const isIndiv =
+                b.clientType === "Individual Customer" ||
+                b.customerType === "Individual Customer";
+
+              return (
+                <div
+                  key={b.id}
+                  onClick={() => handleOpenBookingDetail(b)}
+                  className="bg-white rounded-[6px] border border-slate-200 p-3 shadow-xs space-y-2.5 active:bg-slate-50 cursor-pointer"
+                >
+                  {/* Top Bar: Booking #, Package, Status Badges */}
+                  <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                    <div>
+                      <span className="font-mono font-medium text-xs text-[#f16623]">
+                        {b.bookingNumber}
+                      </span>
+                      <span className="text-[10px] text-slate-400 ml-1.5">
+                        {b.tariffPackageName || b.tariffType || "Standard"}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span
+                        className={`inline-block px-1.5 py-0.5 rounded-full text-[9px] font-medium border ${
+                          b.bookingStatus === "New"
+                            ? "bg-sky-50 text-sky-700 border-sky-200"
+                            : b.bookingStatus === "Trip In Progress"
+                            ? "bg-amber-50 text-amber-700 border-amber-200"
+                            : b.bookingStatus === "Trip Completed"
+                            ? "bg-purple-50 text-purple-700 border-purple-200"
+                            : b.bookingStatus === "Invoice Generated" ||
+                              b.bookingStatus === "Invoice Sent"
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                            : "bg-slate-50 text-slate-600 border-slate-200"
+                        }`}
+                      >
+                        {b.bookingStatus}
+                      </span>
+                      <span
+                        className={`inline-block px-1.5 py-0.5 rounded-full text-[9px] font-medium border ${
+                          b.paymentStatus === "Paid"
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                            : b.paymentStatus === "Partial"
+                            ? "bg-amber-50 text-amber-700 border-amber-200"
+                            : "bg-rose-50 text-rose-700 border-rose-200"
+                        }`}
+                      >
+                        {b.paymentStatus}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Customer & Route */}
+                  <div className="text-xs space-y-1">
+                    <div className="flex items-center gap-1.5 font-medium text-slate-900">
+                      {isIndiv ? (
+                        <User className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                      ) : (
+                        <Building2 className="w-3.5 h-3.5 text-[#f16623] shrink-0" />
+                      )}
+                      <span className="truncate">{b.customerName}</span>
+                      {b.travelerName && (
+                        <span className="text-[10px] text-slate-400 font-normal">
+                          (Pax: {b.travelerName})
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[11px] text-slate-700 flex items-center gap-1 pt-0.5 font-medium">
+                      <span>{b.fromLocation}</span>
+                      <ArrowRight className="w-2.5 h-2.5 text-slate-300" />
+                      <span>{b.toLocation}</span>
+                    </div>
+                    <div className="text-[10px] text-slate-400 flex items-center gap-1">
+                      <Clock className="w-2.5 h-2.5" />
+                      <span>{b.startDate} {b.startTime ? `(${b.startTime})` : ""}</span>
+                    </div>
+                  </div>
+
+                  {/* Vehicle, Driver, & Amount Grid */}
+                  <div className="grid grid-cols-2 gap-2 bg-slate-50/70 p-2 rounded-[6px] text-xs border border-slate-100">
+                    <div>
+                      <div className="text-[9px] text-slate-400 uppercase font-medium">Vehicle & Driver</div>
+                      <div className="text-[11px] font-medium text-slate-800 truncate">
+                        {b.vehicleCategory || "Sedan"} {b.vehicleRegNumber ? `• ${b.vehicleRegNumber}` : "• Unassigned"}
+                      </div>
+                      <div className="text-[10px] text-slate-500 truncate">
+                        {b.driverName || "No driver assigned"}
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-[9px] text-slate-400 uppercase font-medium">Gross Amount</div>
+                      <div className="font-mono font-medium text-slate-900">
+                        ₹{(b.grossAmount || 0).toLocaleString("en-IN")}
+                      </div>
+                      {b.customerAdvance && b.customerAdvance > 0 ? (
+                        <div className="text-[9px] font-mono text-emerald-600">
+                          Adv: ₹{b.customerAdvance.toLocaleString("en-IN")}
+                        </div>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  {/* Actions Bar */}
+                  <div
+                    className="flex items-center justify-end gap-2 pt-1 border-t border-slate-100"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => handleOpenBookingDetail(b)}
+                      className="h-[30px] px-3 rounded-[5px] bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium inline-flex items-center gap-1 transition cursor-pointer"
+                    >
+                      <Eye className="w-3.5 h-3.5 text-slate-500" />
+                      <span>View</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleOpenPrintInvoice(b)}
+                      className="h-[30px] px-3 rounded-[5px] bg-[#f16623]/10 hover:bg-[#f16623] text-[#f16623] hover:text-white border border-[#f16623]/30 text-xs font-medium inline-flex items-center gap-1 transition cursor-pointer"
+                    >
+                      <Printer className="w-3.5 h-3.5" />
+                      <span>Print Invoice</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })
+          )}
         </div>
       </div>
 

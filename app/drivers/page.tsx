@@ -1208,7 +1208,7 @@ export default function DriversPage() {
             />
           </div>
 
-          <div className="flex items-center gap-2 w-48">
+          <div className="flex items-center gap-2 w-full sm:w-48">
             <SearchableSelect
               options={[
                 { value: "ALL", label: "All Status" },
@@ -1266,7 +1266,9 @@ export default function DriversPage() {
             </div>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+            {/* Desktop Table View (lg and above) */}
+            <div className="hidden lg:block overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="border-b border-slate-200/80 bg-slate-50/80 text-[11px] font-medium text-slate-500 uppercase tracking-wider">
@@ -1443,6 +1445,136 @@ export default function DriversPage() {
               </tbody>
             </table>
           </div>
+
+          {/* Mobile & Tablet Card View (< lg screens) */}
+          <div className="block lg:hidden p-2.5 sm:p-3 bg-slate-50/50 space-y-3">
+            {paginatedDrivers.map((d, idx) => (
+              <div
+                key={`driver-card-${d.id}`}
+                className="bg-white rounded-[8px] border border-slate-200 shadow-2xs p-3.5 space-y-3 transition hover:shadow-xs hover:border-[#f16623]/30"
+              >
+                {/* Header: Driver Avatar, Name & Status */}
+                <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-2.5">
+                  <div className="flex items-center gap-2.5">
+                    {d.photoUrl ? (
+                      <img
+                        src={d.photoUrl}
+                        alt={d.fullName}
+                        className="w-10 h-10 rounded-[4px] object-cover border border-slate-200 shrink-0"
+                      />
+                    ) : (
+                      <div className="w-10 h-10 rounded-[4px] bg-[#f16623]/10 text-[#f16623] border border-[#f16623]/20 flex items-center justify-center font-bold text-sm shrink-0">
+                        {d.fullName.charAt(0).toUpperCase()}
+                      </div>
+                    )}
+                    <div>
+                      <span className="font-medium text-slate-900 block text-xs">
+                        {d.fullName}
+                      </span>
+                      <span className="text-[10px] text-slate-400 font-normal">
+                        {d.travelName || "In-House Fleet"} · {d.ownershipType || "Staff"}
+                      </span>
+                    </div>
+                  </div>
+
+                  <span
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium border shrink-0 ${
+                      d.isActive !== false
+                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                        : "bg-slate-100 text-slate-600 border-slate-200"
+                    }`}
+                  >
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        d.isActive !== false ? "bg-emerald-500" : "bg-slate-400"
+                      }`}
+                    />
+                    {d.isActive !== false ? "Active" : "Inactive"}
+                  </span>
+                </div>
+
+                {/* Info Grid */}
+                <div className="grid grid-cols-2 gap-2 text-xs text-slate-600">
+                  <div>
+                    <span className="text-[10px] text-slate-400 block uppercase">Phone Number</span>
+                    <a
+                      href={`tel:${d.mobileNumber}`}
+                      className="font-mono text-slate-800 hover:text-[#f16623] font-medium text-[11px] inline-flex items-center gap-1 mt-0.5"
+                    >
+                      <Phone className="w-3 h-3 text-slate-400" />
+                      <span>{d.mobileNumber}</span>
+                    </a>
+                  </div>
+
+                  <div>
+                    <span className="text-[10px] text-slate-400 block uppercase">Availability</span>
+                    <span className="font-medium text-slate-800 text-[11px]">
+                      {d.availabilityStatus || "Available"}
+                    </span>
+                  </div>
+
+                  <div>
+                    <span className="text-[10px] text-slate-400 block uppercase">DL Number</span>
+                    <span className="font-mono text-slate-800 bg-slate-100 px-1.5 py-0.5 rounded text-[11px] inline-block mt-0.5">
+                      {d.dlNumber}
+                    </span>
+                    {d.dlValidTo && (
+                      <span
+                        className={`text-[10px] block mt-0.5 ${
+                          isDateValid(d.dlValidTo) ? "text-slate-400" : "text-rose-600 font-medium"
+                        }`}
+                      >
+                        Exp: {d.dlValidTo}
+                      </span>
+                    )}
+                  </div>
+
+                  <div>
+                    <span className="text-[10px] text-slate-400 block uppercase">Assigned Vehicle</span>
+                    {d.vehicleRegNumber ? (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-mono font-medium text-slate-800 bg-orange-50 border border-orange-200 px-1.5 py-0.5 rounded mt-0.5">
+                        <Car className="w-3 h-3 text-[#f16623]" />
+                        <span>{d.vehicleRegNumber}</span>
+                      </span>
+                    ) : (
+                      <span className="text-[11px] text-slate-400 italic mt-0.5 block">Unpaired</span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Actions */}
+                <div className="pt-2 border-t border-slate-100 flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setViewingDriver(d)}
+                    className="h-8 px-2.5 rounded-[6px] text-slate-700 hover:text-[#f16623] hover:bg-orange-50 border border-slate-200 inline-flex items-center gap-1.5 text-xs font-medium transition cursor-pointer"
+                  >
+                    <Eye className="w-3.5 h-3.5 text-slate-500" />
+                    <span>View</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleOpenEditDrawer(d)}
+                    className="h-8 px-2.5 rounded-[6px] text-slate-700 hover:text-slate-900 hover:bg-slate-100 border border-slate-200 inline-flex items-center gap-1.5 text-xs font-medium transition cursor-pointer"
+                  >
+                    <Edit2 className="w-3.5 h-3.5" />
+                    <span>Edit</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setDeletingDriver(d)}
+                    className="h-8 px-2.5 rounded-[6px] text-rose-600 hover:bg-rose-50 border border-rose-200 inline-flex items-center gap-1.5 text-xs font-medium transition cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Delete</span>
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </>
         )}
 
         {/* Pagination Bar (Limit: 24 per page) */}

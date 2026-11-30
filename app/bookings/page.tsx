@@ -267,6 +267,7 @@ export default function BookingsPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [paymentFilter, setPaymentFilter] = useState<string>("all");
+  const [dateFilter, setDateFilter] = useState<string>("all");
   const [clientTypeFilter, setClientTypeFilter] = useState<string>("all");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isAllocatingInvoice, setIsAllocatingInvoice] = useState(false);
@@ -2602,9 +2603,41 @@ export default function BookingsPage() {
         (clientTypeFilter === "Individual Customer" && isIndiv) ||
         (clientTypeFilter === "Company" && !isIndiv);
 
-      return matchSearch && matchStatus && matchPayment && matchClientType;
+      // Date filter
+      let matchDate = true;
+      if (dateFilter !== "all") {
+        const todayStr = new Date().toISOString().split("T")[0];
+        const bStart = b.startDate ? b.startDate.split("T")[0] : "";
+        const bEnd = b.endDate ? b.endDate.split("T")[0] : bStart;
+        if (dateFilter === "today") {
+          matchDate = Boolean(bStart && bEnd && todayStr >= bStart && todayStr <= bEnd);
+        } else if (dateFilter === "yesterday") {
+          const y = new Date();
+          y.setDate(y.getDate() - 1);
+          const yStr = y.toISOString().split("T")[0];
+          matchDate = Boolean(bStart && bEnd && yStr >= bStart && yStr <= bEnd);
+        } else if (dateFilter === "tomorrow") {
+          const t = new Date();
+          t.setDate(t.getDate() + 1);
+          const tStr = t.toISOString().split("T")[0];
+          matchDate = Boolean(bStart && bEnd && tStr >= bStart && tStr <= bEnd);
+        } else if (dateFilter === "this_week") {
+          const d = new Date();
+          const day = d.getDay();
+          const diff = d.getDate() - day + (day === 0 ? -6 : 1);
+          const monday = new Date(d.setDate(diff)).toISOString().split("T")[0];
+          const sunday = new Date(d.setDate(diff + 6)).toISOString().split("T")[0];
+          matchDate = Boolean(bStart && bEnd && bStart <= sunday && bEnd >= monday);
+        } else if (dateFilter === "this_month") {
+          const now = new Date();
+          const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+          matchDate = Boolean(bStart?.startsWith(ym) || bEnd?.startsWith(ym));
+        }
+      }
+
+      return matchSearch && matchStatus && matchPayment && matchClientType && matchDate;
     });
-  }, [bookings, searchQuery, statusFilter, paymentFilter, clientTypeFilter]);
+  }, [bookings, searchQuery, statusFilter, paymentFilter, clientTypeFilter, dateFilter]);
 
   return (
     <div className="space-y-4 max-w-[1400px] mx-auto pb-16 font-sans">
@@ -2698,9 +2731,27 @@ export default function BookingsPage() {
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+          {/* Date Filter */}
+          <div className="flex items-center gap-1.5 text-xs w-full sm:w-44">
+            <span className="text-[11px] text-slate-400 font-normal shrink-0">Date:</span>
+            <SearchableSelect
+              options={[
+                { value: "all", label: "All Dates" },
+                { value: "today", label: "Today", badge: "Today", badgeColor: "blue" },
+                { value: "yesterday", label: "Yesterday" },
+                { value: "tomorrow", label: "Tomorrow" },
+                { value: "this_week", label: "This Week" },
+                { value: "this_month", label: "This Month" },
+              ]}
+              value={dateFilter}
+              onChange={setDateFilter}
+              placeholder="Filter Date..."
+            />
+          </div>
+
           {/* Client Type Filter (Company vs Individual Customer) */}
-          <div className="flex items-center gap-1.5 text-xs w-48">
+          <div className="flex items-center gap-1.5 text-xs w-full sm:w-44">
             <span className="text-[11px] text-slate-400 font-normal shrink-0">Client:</span>
             <SearchableSelect
               options={[
@@ -2715,7 +2766,7 @@ export default function BookingsPage() {
           </div>
 
           {/* Status Filter */}
-          <div className="flex items-center gap-1.5 text-xs w-48">
+          <div className="flex items-center gap-1.5 text-xs w-full sm:w-44">
             <span className="text-[11px] text-slate-400 font-normal shrink-0">Status:</span>
             <SearchableSelect
               options={[
@@ -2734,7 +2785,7 @@ export default function BookingsPage() {
           </div>
 
           {/* Payment Status Filter */}
-          <div className="flex items-center gap-1.5 text-xs w-44">
+          <div className="flex items-center gap-1.5 text-xs w-full sm:w-40">
             <span className="text-[11px] text-slate-400 font-normal shrink-0">Payment:</span>
             <SearchableSelect
               options={[
@@ -2753,7 +2804,8 @@ export default function BookingsPage() {
 
       {/* Bookings Table Directory */}
       <div className="bg-white rounded-[6px] border border-slate-200/80 shadow-xs overflow-hidden">
-        <div className="overflow-x-auto min-h-[320px]">
+        {/* Desktop Table View (lg and above) */}
+        <div className="hidden lg:block overflow-x-auto min-h-[320px]">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="bg-slate-50/80 border-b border-slate-200 text-[11px] font-medium text-slate-600">
@@ -3022,6 +3074,218 @@ export default function BookingsPage() {
               )}
             </tbody>
           </table>
+        </div>
+
+        {/* Mobile & Tablet Card View (< lg screens) */}
+        <div className="block lg:hidden p-2.5 sm:p-3 bg-slate-50/50 space-y-3">
+          {loading ? (
+            <div className="py-12 text-center text-slate-400 bg-white rounded-[8px] border border-slate-200">
+              <Loader2 className="w-5 h-5 animate-spin mx-auto mb-2 text-[#f16623]" />
+              <span className="font-normal text-xs">Loading trips...</span>
+            </div>
+          ) : filteredBookings.length === 0 ? (
+            <div className="py-12 text-center text-slate-400 bg-white rounded-[8px] border border-slate-200">
+              <CalendarCheck className="w-8 h-8 mx-auto mb-2 text-slate-300 stroke-1" />
+              <p className="text-xs font-medium text-slate-600">No bookings found</p>
+              <p className="text-[11px] text-slate-400 mt-0.5">
+                Click &quot;+ Add Booking&quot; above to create your first trip.
+              </p>
+            </div>
+          ) : (
+            filteredBookings.map((b) => {
+              const isIndiv =
+                b.clientType === "Individual Customer" ||
+                b.customerType === "Individual Customer";
+
+              return (
+                <div
+                  key={`card-${b.id}`}
+                  className="bg-white rounded-[8px] border border-slate-200 shadow-2xs p-3 sm:p-3.5 space-y-3 transition hover:shadow-xs hover:border-[#f16623]/30"
+                >
+                  {/* Top Bar: Booking # & Badges */}
+                  <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-2.5">
+                    <div>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-mono font-bold text-xs text-slate-900 bg-slate-100 px-2 py-0.5 rounded-[4px]">
+                          {b.bookingNumber}
+                        </span>
+                        <span
+                          className={`text-[9px] px-1.5 py-0.5 rounded font-medium border ${
+                            isIndiv
+                              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                              : "bg-blue-50 text-blue-700 border-blue-200"
+                          }`}
+                        >
+                          {isIndiv ? "Individual" : "Company"}
+                        </span>
+                      </div>
+                      <div className="text-xs font-semibold text-slate-800 flex items-center gap-1 mt-1.5">
+                        <span>{b.fromLocation}</span>
+                        <ArrowRight className="w-3 h-3 text-slate-400 shrink-0" />
+                        <span>{b.toLocation}</span>
+                        {b.totalKm > 0 && (
+                          <span className="text-[10px] text-slate-500 font-mono ml-1 font-normal">
+                            ({b.totalKm} km)
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col items-end gap-1 shrink-0">
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-medium border ${
+                          b.bookingStatus === "New"
+                            ? "bg-sky-50 text-sky-700 border-sky-200"
+                            : b.bookingStatus === "Confirmed"
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                            : b.bookingStatus === "Trip In Progress"
+                            ? "bg-amber-50 text-amber-700 border-amber-200"
+                            : b.bookingStatus === "Trip Completed"
+                            ? "bg-purple-50 text-purple-700 border-purple-200"
+                            : b.bookingStatus === "Invoice Generated"
+                            ? "bg-indigo-50 text-indigo-700 border-indigo-200"
+                            : "bg-teal-50 text-teal-700 border-teal-200"
+                        }`}
+                      >
+                        {b.bookingStatus}
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[9px] font-medium border ${
+                          b.paymentStatus === "Paid"
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                            : b.paymentStatus === "Partial"
+                            ? "bg-amber-50 text-amber-700 border-amber-200"
+                            : "bg-rose-50 text-rose-700 border-rose-200"
+                        }`}
+                      >
+                        {b.paymentStatus}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Body Details Grid */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs text-slate-600">
+                    <div className="flex items-start gap-2">
+                      {isIndiv ? (
+                        <User className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                      ) : (
+                        <Building2 className="w-3.5 h-3.5 text-[#f16623] shrink-0 mt-0.5" />
+                      )}
+                      <div className="min-w-0">
+                        <div className="font-medium text-slate-900 truncate">
+                          {b.customerName}
+                        </div>
+                        <div className="text-[11px] text-slate-500 truncate">
+                          Pax: <span className="text-slate-700 font-medium">{b.travelerName || "—"}</span>
+                          {b.travelerMobile && ` (${b.travelerMobile})`}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-start gap-2">
+                      <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+                      <div>
+                        <div className="text-slate-800 text-[11px] font-medium">
+                          {b.startDate} → {b.endDate}
+                        </div>
+                        <div className="text-[10px] text-[#f16623] font-medium">
+                          Duration: {b.durationText || "1 Day"}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-start gap-2">
+                      <Car className="w-3.5 h-3.5 text-slate-500 shrink-0 mt-0.5" />
+                      <div>
+                        <div className="font-medium text-slate-900">
+                          {b.vehicleCategory || "Sedan"}
+                        </div>
+                        <div className="text-[11px] font-mono text-slate-600">
+                          {b.vehicleRegNumber || <span className="text-amber-600">Unassigned</span>}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-start gap-2">
+                      <PhoneCall className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+                      <div>
+                        <div className="font-medium text-slate-900">
+                          {b.driverName || <span className="text-slate-400">No driver</span>}
+                        </div>
+                        {b.driverMobile && (
+                          <a href={`tel:${b.driverMobile}`} className="text-[11px] text-blue-600 hover:underline">
+                            {b.driverMobile}
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Financials Row */}
+                  <div className="bg-slate-50 rounded-[6px] px-3 py-2 flex items-center justify-between text-xs font-mono border border-slate-100">
+                    <span className="text-slate-500 text-[11px]">Gross Amount:</span>
+                    <div className="flex items-center gap-3">
+                      {b.customerAdvance > 0 && (
+                        <span className="text-emerald-700 text-[11px]">
+                          Adv: ₹{b.customerAdvance.toLocaleString("en-IN")}
+                        </span>
+                      )}
+                      <span className="font-bold text-slate-900 text-sm">
+                        ₹{(b.grossAmount || 0).toLocaleString("en-IN")}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Action Buttons */}
+                  <div className="pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleOpenEmailModal(b);
+                        }}
+                        className="h-8 px-2.5 inline-flex items-center gap-1.5 rounded-[6px] text-xs font-medium text-slate-700 bg-white hover:bg-blue-50 hover:text-blue-600 border border-slate-200 transition cursor-pointer"
+                        title="Send Email"
+                      >
+                        <Mail className="w-3.5 h-3.5 text-blue-600" />
+                        <span>Email</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleWhatsAppClick(b);
+                        }}
+                        className="h-8 px-2.5 inline-flex items-center gap-1.5 rounded-[6px] text-xs font-medium text-emerald-700 bg-emerald-50/60 hover:bg-emerald-100/60 border border-emerald-200 transition cursor-pointer"
+                        title="WhatsApp"
+                      >
+                        <WhatsAppIcon className="w-3.5 h-3.5 text-emerald-600" />
+                        <span>WhatsApp</span>
+                      </button>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (activeActionMenu?.booking.id === b.id) {
+                          setActiveActionMenu(null);
+                        } else {
+                          openActionMenu(b, e.currentTarget);
+                        }
+                      }}
+                      className="h-8 px-3 inline-flex items-center gap-1.5 rounded-[6px] text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 transition cursor-pointer border border-slate-200"
+                    >
+                      <span>Actions</span>
+                      <MoreVertical className="w-3.5 h-3.5 text-slate-500" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })
+          )}
         </div>
       </div>
 

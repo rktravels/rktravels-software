@@ -1,6 +1,6 @@
 "use client";
 
-import { Calendar, Check } from "lucide-react";
+import { Calendar, Check, ChevronDown } from "lucide-react";
 import { CustomDatePicker } from "@/components/CustomDatePicker";
 import { DateFilterPreset, DateRangeResult } from "@/lib/report-utils";
 
@@ -35,30 +35,26 @@ export function ReportDateFilter({
   return (
     <div className="bg-white border border-slate-200/90 rounded-[6px] p-3 shadow-2xs space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex items-center gap-1.5 flex-wrap">
+        <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
           <div className="flex items-center gap-1.5 px-2.5 h-[34px] max-h-[34px] rounded-[6px] bg-slate-100 text-slate-700 text-xs font-medium shrink-0">
             <Calendar className="w-3.5 h-3.5 text-[#f16623]" />
             <span>Date Filter:</span>
           </div>
 
-          {PRESET_OPTIONS.map((opt) => {
-            const isActive = currentPreset === opt.id;
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => onPresetChange(opt.id)}
-                className={`h-[34px] max-h-[34px] px-3 rounded-[6px] text-xs font-medium transition-all duration-150 cursor-pointer flex items-center gap-1.5 ${
-                  isActive
-                    ? "bg-[#f16623] text-white shadow-xs shadow-[#f16623]/25"
-                    : "bg-slate-50 border border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                }`}
-              >
-                {isActive && <Check className="w-3 h-3 stroke-[3]" />}
-                <span>{opt.label}</span>
-              </button>
-            );
-          })}
+          <div className="relative inline-block w-full sm:w-52">
+            <select
+              value={currentPreset}
+              onChange={(e) => onPresetChange(e.target.value as DateFilterPreset)}
+              className="w-full h-[34px] max-h-[34px] pl-3 pr-8 rounded-[6px] border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700 focus:outline-none focus:border-[#f16623] cursor-pointer appearance-none shadow-2xs transition"
+            >
+              {PRESET_OPTIONS.map((opt) => (
+                <option key={opt.id} value={opt.id}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+            <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          </div>
         </div>
 
         {/* Current Active Range Badge */}

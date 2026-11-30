@@ -713,7 +713,9 @@ export default function VehicleCategoriesPage() {
             </div>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+            {/* Desktop Table View (lg and above) */}
+            <div className="hidden lg:block overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="border-b border-slate-200/80 bg-slate-50/80 text-[11px] font-medium text-slate-500 uppercase tracking-wider">
@@ -856,6 +858,109 @@ export default function VehicleCategoriesPage() {
               </tbody>
             </table>
           </div>
+
+          {/* Mobile & Tablet Card View (< lg screens) */}
+          <div className="block lg:hidden p-2.5 sm:p-3 bg-slate-50/50 space-y-3">
+            {paginatedCategories.map((item, idx) => (
+              <div
+                key={`cat-card-${item.id}`}
+                className="bg-white rounded-[8px] border border-slate-200 shadow-2xs p-3.5 space-y-3 transition hover:shadow-xs hover:border-[#f16623]/30"
+              >
+                {/* Header: Category Name & Status */}
+                <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-2.5">
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 rounded-[4px] bg-slate-100 flex items-center justify-center text-slate-600 shrink-0">
+                      <Car className="w-4 h-4 text-[#f16623]" />
+                    </div>
+                    <div>
+                      <span className="font-medium text-slate-900 block text-xs">
+                        {item.categoryName}
+                      </span>
+                      {item.printName && (
+                        <span className="text-[10px] text-slate-400 font-mono">
+                          Print: {item.printName}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => handleToggleStatus(item)}
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium border cursor-pointer transition shrink-0 ${
+                      item.isActive
+                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                        : "bg-slate-100 text-slate-500 border-slate-200"
+                    }`}
+                  >
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        item.isActive ? "bg-emerald-500" : "bg-slate-400"
+                      }`}
+                    />
+                    <span>{item.isActive ? "Active" : "Inactive"}</span>
+                  </button>
+                </div>
+
+                {/* Details Grid */}
+                <div className="grid grid-cols-2 gap-2 text-xs text-slate-600">
+                  <div>
+                    <span className="text-[10px] text-slate-400 block uppercase">Seating Capacity</span>
+                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-900 bg-amber-50 border border-amber-200/60 px-1.5 py-0.5 rounded mt-0.5">
+                      <Users className="w-3 h-3 text-amber-700" />
+                      <span>{item.passengerCapacity} + {item.driverCount || 1} Driver</span>
+                    </span>
+                  </div>
+
+                  <div>
+                    <span className="text-[10px] text-slate-400 block uppercase">AC Specification</span>
+                    {item.acType === "AC" ? (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-sky-800 bg-sky-50 border border-sky-200/80 px-1.5 py-0.5 rounded mt-0.5">
+                        <Snowflake className="w-3 h-3 text-sky-600" />
+                        <span>AC</span>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-700 bg-slate-100 border border-slate-200 px-1.5 py-0.5 rounded mt-0.5">
+                        <Wind className="w-3 h-3 text-slate-500" />
+                        <span>Non-AC</span>
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Actions */}
+                <div className="pt-2 border-t border-slate-100 flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setViewingCategory(item)}
+                    className="h-8 px-2.5 rounded-[6px] text-slate-700 hover:text-[#f16623] hover:bg-orange-50 border border-slate-200 inline-flex items-center gap-1.5 text-xs font-medium transition cursor-pointer"
+                  >
+                    <Eye className="w-3.5 h-3.5 text-slate-500" />
+                    <span>View</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleOpenEditDrawer(item)}
+                    className="h-8 px-2.5 rounded-[6px] text-slate-700 hover:text-slate-900 hover:bg-slate-100 border border-slate-200 inline-flex items-center gap-1.5 text-xs font-medium transition cursor-pointer"
+                  >
+                    <Edit2 className="w-3.5 h-3.5" />
+                    <span>Edit</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setDeletingCategory(item)}
+                    className="h-8 px-2.5 rounded-[6px] text-rose-600 hover:bg-rose-50 border border-rose-200 inline-flex items-center gap-1.5 text-xs font-medium transition cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Delete</span>
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </>
         )}
 
         {/* Pagination Controls (Limit: 24 per page) */}

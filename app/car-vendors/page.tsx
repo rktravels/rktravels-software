@@ -689,7 +689,9 @@ export default function CarVendorsPage() {
             </div>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+            {/* Desktop Table View (lg and above) */}
+            <div className="hidden lg:block overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="border-b border-slate-200/80 bg-slate-50/80 text-[11px] font-medium text-slate-500 uppercase tracking-wider">
@@ -864,6 +866,137 @@ export default function CarVendorsPage() {
               </tbody>
             </table>
           </div>
+
+          {/* Mobile & Tablet Card View (< lg screens) */}
+          <div className="block lg:hidden p-2.5 sm:p-3 bg-slate-50/50 space-y-3">
+            {paginatedVendors.map((vendor, idx) => (
+              <div
+                key={`vendor-card-${vendor.id}`}
+                onClick={() => {
+                  setViewingVendor(vendor);
+                  setViewTab("general");
+                }}
+                className="bg-white rounded-[8px] border border-slate-200 shadow-2xs p-3.5 space-y-3 transition hover:shadow-xs hover:border-[#f16623]/30 cursor-pointer"
+              >
+                {/* Header: Name, Type & Status */}
+                <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-2.5">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-9 h-9 rounded-[4px] bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-800 font-bold text-sm shrink-0">
+                      {vendor.name.charAt(0).toUpperCase()}
+                    </div>
+                    <div>
+                      <span className="font-semibold text-slate-900 block text-xs">
+                        {vendor.name}
+                      </span>
+                      <span className="text-[10px] text-slate-400 font-normal">
+                        {vendor.vendorType || "Car Vendor"}
+                      </span>
+                    </div>
+                  </div>
+
+                  <span
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium border shrink-0 ${
+                      vendor.isActive !== false
+                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                        : "bg-slate-100 text-slate-600 border-slate-200"
+                    }`}
+                  >
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        vendor.isActive !== false ? "bg-emerald-500" : "bg-slate-400"
+                      }`}
+                    />
+                    {vendor.isActive !== false ? "Active" : "Inactive"}
+                  </span>
+                </div>
+
+                {/* Info Grid */}
+                <div className="grid grid-cols-2 gap-2 text-xs text-slate-600">
+                  <div>
+                    <span className="text-[10px] text-slate-400 block uppercase">Mobile Contact</span>
+                    <a
+                      href={`tel:${vendor.mobile}`}
+                      onClick={(e) => e.stopPropagation()}
+                      className="font-mono text-slate-800 hover:text-[#f16623] font-medium text-[11px] inline-flex items-center gap-1 mt-0.5"
+                    >
+                      <Phone className="w-3 h-3 text-slate-400" />
+                      <span>{vendor.mobile}</span>
+                    </a>
+                  </div>
+
+                  <div>
+                    <span className="text-[10px] text-slate-400 block uppercase">Payment Mode</span>
+                    <span className="font-semibold text-slate-800 text-[11px] block mt-0.5">
+                      {vendor.amount !== undefined && vendor.amount !== null && vendor.amount !== ""
+                        ? `₹${Number(vendor.amount).toLocaleString("en-IN")}`
+                        : "—"}
+                    </span>
+                    <span className="text-[10px] text-slate-500 block">
+                      {vendor.paymentMode || "Trip wise"}
+                    </span>
+                  </div>
+
+                  <div>
+                    <span className="text-[10px] text-slate-400 block uppercase">City &amp; Location</span>
+                    <span className="font-medium text-slate-800 text-[11px] flex items-center gap-1 mt-0.5">
+                      <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
+                      <span>{vendor.city || "—"}</span>
+                    </span>
+                  </div>
+
+                  <div>
+                    <span className="text-[10px] text-slate-400 block uppercase">Email</span>
+                    {vendor.email ? (
+                      <a
+                        href={`mailto:${vendor.email}`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="text-slate-800 hover:text-[#f16623] text-[11px] inline-flex items-center gap-1 mt-0.5 truncate max-w-full"
+                      >
+                        <Mail className="w-3 h-3 text-slate-400 shrink-0" />
+                        <span className="truncate">{vendor.email}</span>
+                      </a>
+                    ) : (
+                      <span className="text-slate-400 text-[11px] mt-0.5 block">—</span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Actions */}
+                <div className="pt-2 border-t border-slate-100 flex items-center justify-end gap-2" onClick={(e) => e.stopPropagation()}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setViewingVendor(vendor);
+                      setViewTab("general");
+                    }}
+                    className="h-8 px-2.5 rounded-[6px] text-slate-700 hover:text-[#f16623] hover:bg-orange-50 border border-slate-200 inline-flex items-center gap-1.5 text-xs font-medium transition cursor-pointer"
+                  >
+                    <Eye className="w-3.5 h-3.5 text-slate-500" />
+                    <span>View</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleOpenEditDrawer(vendor)}
+                    className="h-8 px-2.5 rounded-[6px] text-slate-700 hover:text-slate-900 hover:bg-slate-100 border border-slate-200 inline-flex items-center gap-1.5 text-xs font-medium transition cursor-pointer"
+                  >
+                    <Edit2 className="w-3.5 h-3.5" />
+                    <span>Edit</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setDeletingVendor(vendor)}
+                    className="h-8 px-2.5 rounded-[6px] text-rose-600 hover:bg-rose-50 border border-rose-200 inline-flex items-center gap-1.5 text-xs font-medium transition cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Delete</span>
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </>
         )}
 
         {/* Pagination Bar (Default limit: 2 per page) */}

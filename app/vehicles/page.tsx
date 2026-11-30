@@ -1225,9 +1225,9 @@ export default function VehiclesPage() {
             </span>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
+          <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
             {/* Status Filter */}
-            <div className="w-36">
+            <div className="w-full sm:w-36">
               <SearchableSelect
                 options={[
                   { value: "ALL", label: "All Status" },
@@ -1245,7 +1245,7 @@ export default function VehiclesPage() {
             </div>
 
             {/* Category Filter */}
-            <div className="w-40">
+            <div className="w-full sm:w-40">
               <SearchableSelect
                 options={[
                   { value: "ALL", label: "All Categories" },
@@ -1301,7 +1301,9 @@ export default function VehiclesPage() {
             </div>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+            {/* Desktop Table View (lg and above) */}
+            <div className="hidden lg:block overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="border-b border-slate-200/80 bg-slate-50/80 text-[11px] font-medium text-slate-500 uppercase tracking-wider">
@@ -1455,6 +1457,128 @@ export default function VehiclesPage() {
               </tbody>
             </table>
           </div>
+
+          {/* Mobile & Tablet Card View (< lg screens) */}
+          <div className="block lg:hidden p-2.5 sm:p-3 bg-slate-50/50 space-y-3">
+            {paginatedVehicles.map((item, idx) => (
+              <div
+                key={`veh-card-${item.id}`}
+                className="bg-white rounded-[8px] border border-slate-200 shadow-2xs p-3.5 space-y-3 transition hover:shadow-xs hover:border-[#f16623]/30"
+              >
+                {/* Header: Reg Number, Model, and Status */}
+                <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-2.5">
+                  <div className="flex items-center gap-2.5">
+                    {item.imageUrl ? (
+                      <img
+                        src={item.imageUrl}
+                        alt={item.regNumber}
+                        className="w-10 h-9 rounded-[4px] object-cover border border-slate-200 shrink-0"
+                      />
+                    ) : (
+                      <div className="w-10 h-9 rounded-[4px] bg-slate-100 border border-slate-200/80 flex items-center justify-center text-slate-500 shrink-0">
+                        <Car className="w-5 h-5 text-slate-400" />
+                      </div>
+                    )}
+                    <div>
+                      <span className="font-mono font-bold text-xs text-slate-900 bg-slate-100 px-2 py-0.5 rounded border border-slate-200 inline-block">
+                        {item.regNumber}
+                      </span>
+                      <span className="text-xs text-slate-600 font-medium block mt-1">
+                        {item.vehicleName || `${item.manufacturer || ""} ${item.model || ""}`.trim() || item.category}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Status Badge */}
+                  <span
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium border shrink-0 ${
+                      item.status === "Active"
+                        ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                        : item.status === "In Service"
+                        ? "bg-blue-50 text-blue-700 border-blue-200"
+                        : item.status === "Under Maintenance"
+                        ? "bg-amber-50 text-amber-700 border-amber-200"
+                        : "bg-slate-100 text-slate-600 border-slate-200"
+                    }`}
+                  >
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${
+                        item.status === "Active"
+                          ? "bg-emerald-500"
+                          : item.status === "In Service"
+                          ? "bg-blue-500"
+                          : item.status === "Under Maintenance"
+                          ? "bg-amber-500"
+                          : "bg-slate-400"
+                      }`}
+                    />
+                    <span>{item.status}</span>
+                  </span>
+                </div>
+
+                {/* Details Grid */}
+                <div className="grid grid-cols-2 gap-2 text-xs text-slate-600">
+                  <div>
+                    <span className="text-[10px] text-slate-400 block uppercase">Category &amp; Seats</span>
+                    <span className="font-medium text-slate-800">{item.category}</span>
+                    <span className="text-[11px] text-slate-500 ml-1">({item.seatingCapacity})</span>
+                  </div>
+
+                  <div>
+                    <span className="text-[10px] text-slate-400 block uppercase">Fuel &amp; Ownership</span>
+                    <div className="flex items-center gap-1 text-[11px] font-medium text-slate-800">
+                      <Fuel className="w-3 h-3 text-slate-400" />
+                      <span>{item.fuelType}</span>
+                    </div>
+                    <span className="text-[10px] text-slate-500 block">
+                      {item.ownershipType} {item.vendorName ? `(${item.vendorName})` : ""}
+                    </span>
+                  </div>
+
+                  <div>
+                    <span className="text-[10px] text-slate-400 block uppercase">Fitness Expiry (FC)</span>
+                    <span className="font-medium text-slate-700 text-[11px]">{item.fitnessExpiry || "—"}</span>
+                  </div>
+
+                  <div>
+                    <span className="text-[10px] text-slate-400 block uppercase">PUC Expiry</span>
+                    <span className="font-medium text-slate-700 text-[11px]">{item.pucExpiry || "—"}</span>
+                  </div>
+                </div>
+
+                {/* Action Buttons */}
+                <div className="pt-2 border-t border-slate-100 flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setViewingVehicle(item)}
+                    className="h-8 px-2.5 rounded-[6px] text-slate-700 hover:text-[#f16623] hover:bg-orange-50 border border-slate-200 inline-flex items-center gap-1.5 text-xs font-medium transition cursor-pointer"
+                  >
+                    <Eye className="w-3.5 h-3.5 text-slate-500" />
+                    <span>View</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => handleOpenEditDrawer(item)}
+                    className="h-8 px-2.5 rounded-[6px] text-slate-700 hover:text-slate-900 hover:bg-slate-100 border border-slate-200 inline-flex items-center gap-1.5 text-xs font-medium transition cursor-pointer"
+                  >
+                    <Edit2 className="w-3.5 h-3.5" />
+                    <span>Edit</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setDeletingVehicle(item)}
+                    className="h-8 px-2.5 rounded-[6px] text-rose-600 hover:bg-rose-50 border border-rose-200 inline-flex items-center gap-1.5 text-xs font-medium transition cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Delete</span>
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </>
         )}
 
         {/* Pagination Bar (Limit: 24 per page) */}
