@@ -6,11 +6,16 @@ import { AUTH_COOKIE_NAME } from "./lib/auth-session";
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // Static / Next.js internal paths are ignored
+  // Static / Next.js internal paths / PWA assets are ignored
   if (
     pathname.startsWith("/_next") ||
     pathname.startsWith("/api") ||
-    pathname === "/favicon.ico"
+    pathname === "/favicon.ico" ||
+    pathname === "/manifest.json" ||
+    pathname === "/manifest.webmanifest" ||
+    pathname === "/sw.js" ||
+    pathname.endsWith(".webmanifest") ||
+    pathname.endsWith(".json")
   ) {
     return NextResponse.next();
   }
@@ -90,8 +95,8 @@ export const config = {
      * - _next/static (static files)
      * - _next/image (image optimization files)
      * - favicon.ico
-     * - static image formats
+     * - static image formats, manifests, service worker
      */
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|manifest\\.json|manifest\\.webmanifest|sw\\.js|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|webmanifest|json|js)$).*)",
   ],
 };
