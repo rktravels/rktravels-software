@@ -49,10 +49,25 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Ensure entity data contains complete bank accounts and payment QR code
+    let finalEntityData = { ...entityData };
+    if (!finalEntityData?.paymentQrUrl && !finalEntityData?.bankAccounts?.length) {
+      try {
+        const { getDocs, collection, query, limit } = await import("firebase/firestore");
+        const { db } = await import("@/lib/firebase");
+        const snap = await getDocs(query(collection(db, "entities"), limit(1)));
+        if (!snap.empty) {
+          finalEntityData = { id: snap.docs[0].id, ...snap.docs[0].data(), ...finalEntityData };
+        }
+      } catch (err) {
+        console.warn("Could not fetch entity fallback:", err);
+      }
+    }
+
     // 1. Generate Invoice PDF Buffer matching exact layout
     const pdfBuffer = await generateInvoicePdf({
       booking,
-      entityData,
+      entityData: finalEntityData,
       companyData,
       includeSignature: Boolean(includeSignature ?? booking.isClosed ?? true),
     });

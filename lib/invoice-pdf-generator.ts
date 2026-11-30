@@ -6,6 +6,7 @@ export interface InvoicePdfParams {
   entityData?: any;
   companyData?: any;
   includeSignature?: boolean;
+  qrImageUrl?: string;
 }
 
 function formatInvoiceDate(d?: any): string {
@@ -85,6 +86,7 @@ export function buildInvoiceHtml({
   entityData = {},
   companyData = {},
   includeSignature,
+  qrImageUrl: customQrImageUrl,
 }: InvoicePdfParams): string {
   const shouldShowSignature = Boolean(
     includeSignature !== undefined ? includeSignature : booking?.isClosed
@@ -171,9 +173,41 @@ export function buildInvoiceHtml({
     entityData?.upi ||
     "9948228877@upi";
 
-  const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&margin=0&data=${encodeURIComponent(
-    `upi://pay?pa=${effectiveUpiId}&pn=${encodeURIComponent(supplierName)}&cu=INR`
-  )}`;
+  const bankWithQr = entityData?.bankAccounts?.find(
+    (b: any) => b?.qrCodeUrl || b?.paymentQrUrl || b?.qrUrl || b?.qrImage || b?.qr
+  );
+
+  const RK_TRAVELS_DEFAULT_QR =
+    "https://ik.imagekit.io/rktravels/entities/bank-qr/rk-payment-qr_mFqjzn9_W.PNG";
+
+  const customQrUrl =
+    customQrImageUrl ||
+    entityData?.paymentQrUrl ||
+    entityData?.qrCodeUrl ||
+    entityData?.qrUrl ||
+    entityData?.paymentQr ||
+    entityData?.qrImage ||
+    entityData?.qr ||
+    entityData?.upiQrUrl ||
+    defaultBank?.qrCodeUrl ||
+    defaultBank?.paymentQrUrl ||
+    defaultBank?.qrUrl ||
+    defaultBank?.qrImage ||
+    defaultBank?.qr ||
+    bankWithQr?.qrCodeUrl ||
+    bankWithQr?.paymentQrUrl ||
+    bankWithQr?.qrUrl ||
+    bankWithQr?.qrImage ||
+    bankWithQr?.qr ||
+    booking?.paymentQrUrl ||
+    booking?.qrCodeUrl ||
+    RK_TRAVELS_DEFAULT_QR;
+
+  const qrImageUrl =
+    customQrUrl ||
+    `https://api.qrserver.com/v1/create-qr-code/?size=150x150&margin=0&data=${encodeURIComponent(
+      `upi://pay?pa=${effectiveUpiId}&pn=${encodeURIComponent(supplierName)}&cu=INR`
+    )}`;
 
   // Particulars items calculation
   interface ParticularItem {
@@ -592,20 +626,29 @@ export function buildInvoiceHtml({
     }
     .qr-container {
       text-align: center;
-      padding-left: 10px;
+      padding: 6px 8px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      min-width: 95px;
     }
     .qr-img {
-      width: 78px;
-      height: 78px;
+      width: 82px;
+      height: 82px;
+      object-fit: contain;
+      background: #ffffff;
+      border-radius: 4px;
+      padding: 2px;
       display: block;
       margin: 0 auto;
     }
     .qr-lbl {
       font-size: 8px;
-      font-weight: 700;
-      color: #64748b;
-      margin-top: 2px;
+      font-weight: 800;
+      color: #1e293b;
+      margin-top: 3px;
       letter-spacing: 0.5px;
+      text-transform: uppercase;
     }
     .sig-col {
       width: 200px;
@@ -848,8 +891,65 @@ export function buildInvoiceHtml({
 </html>`;
 }
 
+async function resolveImageAsBase64(url?: string | null): Promise<string | null> {
+  if (!url) return null;
+  if (url.startsWith("data:")) return url;
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(6000) });
+    if (res.ok) {
+      const buffer = await res.arrayBuffer();
+      const contentType = res.headers.get("content-type") || "image/png";
+      return `data:${contentType};base64,${Buffer.from(buffer).toString("base64")}`;
+    }
+  } catch (e) {
+    console.warn("Could not pre-fetch image to base64, falling back to original URL:", e);
+  }
+  return url;
+}
+
 export async function generateInvoicePdf(params: InvoicePdfParams): Promise<Buffer> {
-  const html = buildInvoiceHtml(params);
+  // Pre-resolve QR Code image as Base64 to guarantee 100% reliable rendering in headless Chrome
+  const RK_TRAVELS_DEFAULT_QR =
+    "https://ik.imagekit.io/rktravels/entities/bank-qr/rk-payment-qr_mFqjzn9_W.PNG";
+
+  const bankWithQr = params.entityData?.bankAccounts?.find(
+    (b: any) => b?.qrCodeUrl || b?.paymentQrUrl || b?.qrUrl || b?.qrImage || b?.qr
+  );
+
+  const rawQrUrl =
+    params.qrImageUrl ||
+    params.entityData?.paymentQrUrl ||
+    params.entityData?.qrCodeUrl ||
+    params.entityData?.qrUrl ||
+    params.entityData?.paymentQr ||
+    params.entityData?.qrImage ||
+    params.entityData?.qr ||
+    params.entityData?.upiQrUrl ||
+    params.entityData?.bankAccounts?.[0]?.qrCodeUrl ||
+    params.entityData?.bankAccounts?.[0]?.paymentQrUrl ||
+    bankWithQr?.qrCodeUrl ||
+    bankWithQr?.paymentQrUrl ||
+    params.booking?.paymentQrUrl ||
+    params.booking?.qrCodeUrl ||
+    RK_TRAVELS_DEFAULT_QR;
+
+  const base64Qr = await resolveImageAsBase64(rawQrUrl);
+
+  let base64Signature = params.entityData?.signatureUrl;
+  if (base64Signature && !base64Signature.startsWith("data:")) {
+    base64Signature = await resolveImageAsBase64(base64Signature);
+  }
+
+  const enrichedEntity = {
+    ...params.entityData,
+    ...(base64Signature ? { signatureUrl: base64Signature } : {}),
+  };
+
+  const html = buildInvoiceHtml({
+    ...params,
+    entityData: enrichedEntity,
+    qrImageUrl: base64Qr || rawQrUrl,
+  });
 
   const chromePath = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
   const edgePath = "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe";
@@ -870,6 +970,21 @@ export async function generateInvoicePdf(params: InvoicePdfParams): Promise<Buff
   try {
     const page = await browser.newPage();
     await page.setContent(html, { waitUntil: "domcontentloaded" });
+
+    // Ensure all images are fully loaded before capturing PDF
+    await page.evaluate(async () => {
+      const images = Array.from(document.querySelectorAll("img"));
+      await Promise.all(
+        images.map((img) => {
+          if (img.complete) return;
+          return new Promise((resolve) => {
+            img.onload = resolve;
+            img.onerror = resolve;
+          });
+        })
+      );
+    });
+
     const pdfUint8Array = await page.pdf({
       format: "A4",
       printBackground: true,

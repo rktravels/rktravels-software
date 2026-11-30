@@ -245,7 +245,7 @@ export function TaxInvoiceModal({
     bankWithQr?.qr ||
     booking?.paymentQrUrl ||
     booking?.qrCodeUrl ||
-    null;
+    "https://ik.imagekit.io/rktravels/entities/bank-qr/rk-payment-qr_mFqjzn9_W.PNG";
 
   const effectiveQrUrl =
     customQrUrl ||
