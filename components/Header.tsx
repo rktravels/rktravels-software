@@ -1,5 +1,6 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import {
   Menu,
   ChevronDown,
@@ -7,6 +8,7 @@ import {
   LogOut,
   ShieldCheck,
   UserCheck,
+  RotateCw,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 
@@ -16,18 +18,33 @@ interface HeaderProps {
 
 export function Header({ onOpenMobile }: HeaderProps) {
   const { user, logout } = useAuth();
+  const [isReloading, setIsReloading] = useState(false);
+  const [mounted, setMounted] = useState(false);
 
-  const userInitial = user?.name
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const handleHardReload = () => {
+    setIsReloading(true);
+    if (typeof window !== "undefined") {
+      window.location.reload();
+    }
+  };
+
+  const userInitial = mounted && user?.name
     ? user.name.slice(0, 2).toUpperCase()
-    : user?.role === "admin"
+    : mounted && user?.role === "admin"
     ? "AD"
     : "ST";
 
   const userRoleLabel =
-    user?.role === "admin" ? "Administrator" : "Staff Member";
+    mounted && user?.role === "admin" ? "Administrator" : "Staff Member";
 
   const userNameDisplay =
-    user?.name || user?.email || (user?.role === "admin" ? "Admin" : "Staff");
+    (mounted && (user?.name || user?.email)) ||
+    (mounted && user?.role === "admin" ? "Admin" : "Staff");
+
   return (
     <header className="sticky top-0 z-30 h-14 bg-white/95 backdrop-blur-xs border-b border-slate-200/80 px-4 sm:px-6 flex items-center justify-between">
       {/* Mobile Menu Toggle & Brand title for small screens */}
@@ -49,6 +66,22 @@ export function Header({ onOpenMobile }: HeaderProps) {
 
       {/* Right Controls */}
       <div className="flex items-center gap-2 sm:gap-3">
+        {/* Hard Reload Button */}
+        <button
+          type="button"
+          onClick={handleHardReload}
+          title="Hard reload page"
+          className="h-[34px] max-h-[34px] px-2.5 sm:px-3 rounded-[6px] border border-slate-200 bg-slate-50/70 hover:bg-slate-100 hover:border-slate-300 text-xs font-medium text-slate-700 hover:text-[#f16623] inline-flex items-center gap-1.5 transition cursor-pointer active:scale-95"
+          aria-label="Reload page"
+        >
+          <RotateCw
+            className={`w-3.5 h-3.5 transition-transform ${
+              isReloading ? "animate-spin text-[#f16623]" : "text-slate-500"
+            }`}
+          />
+          <span className="hidden sm:inline">Reload</span>
+        </button>
+
         {/* Store / Hub Switcher */}
         <button
           type="button"
@@ -70,20 +103,30 @@ export function Header({ onOpenMobile }: HeaderProps) {
         </button>
 
         {/* User Profile Component */}
-        <div className="flex items-center gap-2.5 pl-2 sm:border-l border-slate-200">
+        <div
+          className="flex items-center gap-2.5 pl-2 sm:border-l border-slate-200"
+          suppressHydrationWarning
+        >
           <div
+            suppressHydrationWarning
             className={`w-[34px] h-[34px] max-h-[34px] rounded-[6px] flex items-center justify-center text-white text-xs font-semibold shadow-xs ${
-              user?.role === "admin" ? "bg-[#f16623]" : "bg-blue-600"
+              mounted && user?.role === "admin" ? "bg-[#f16623]" : "bg-blue-600"
             }`}
           >
             {userInitial}
           </div>
 
           <div className="hidden xl:flex flex-col text-left">
-            <span className="text-xs font-medium text-slate-800 leading-tight truncate max-w-[140px]">
+            <span
+              suppressHydrationWarning
+              className="text-xs font-medium text-slate-800 leading-tight truncate max-w-[140px]"
+            >
               {userNameDisplay}
             </span>
-            <span className="text-[10px] text-slate-400 font-normal leading-none">
+            <span
+              suppressHydrationWarning
+              className="text-[10px] text-slate-400 font-normal leading-none"
+            >
               {userRoleLabel}
             </span>
           </div>
