@@ -5,7 +5,6 @@ import Link from "next/link";
 import {
   Tags,
   Plus,
-  Loader2,
   Trash2,
   Edit2,
   Search,
@@ -27,6 +26,7 @@ import {
   ToggleRight,
   Filter,
 } from "lucide-react";
+import { IosSpinner } from "@/components/IosSpinner";
 import {
   collection,
   addDoc,
@@ -658,7 +658,7 @@ export default function VehicleCategoriesPage() {
                 className="h-[26px] px-2 rounded-[4px] border border-[#f16623]/30 bg-orange-50 hover:bg-orange-100 text-[#f16623] text-[11px] font-medium inline-flex items-center gap-1 transition"
               >
                 {isSeeding ? (
-                  <Loader2 className="w-3 h-3 animate-spin" />
+                  <IosSpinner className="w-3 h-3 animate-spin" />
                 ) : (
                   <Sparkles className="w-3 h-3" />
                 )}
@@ -671,7 +671,7 @@ export default function VehicleCategoriesPage() {
         {/* Data Table */}
         {loading ? (
           <div className="py-10 flex flex-col items-center justify-center text-slate-400 gap-1.5">
-            <Loader2 className="w-5 h-5 animate-spin text-[#f16623]" />
+            <IosSpinner className="w-5 h-5 animate-spin text-[#f16623]" />
             <span className="text-xs font-normal">Loading categories from Firestore...</span>
           </div>
         ) : filteredCategories.length === 0 ? (
@@ -1078,7 +1078,7 @@ export default function VehicleCategoriesPage() {
                 disabled={isDeleting}
                 className="h-[32px] px-3.5 rounded-[6px] bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium inline-flex items-center gap-1.5 transition"
               >
-                {isDeleting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
+                {isDeleting ? <IosSpinner className="w-3.5 h-3.5 animate-spin" /> : null}
                 <span>{isDeleting ? "Deleting..." : "Yes, Delete"}</span>
               </button>
             </div>
@@ -1318,7 +1318,7 @@ export default function VehicleCategoriesPage() {
             >
               {isSubmitting ? (
                 <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <IosSpinner className="w-3.5 h-3.5 animate-spin" />
                   <span>Saving...</span>
                 </>
               ) : (

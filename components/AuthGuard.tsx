@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useAuth, normalizePermissionKey } from "@/context/AuthContext";
 import { ShieldAlert, ArrowLeft } from "lucide-react";
 import Link from "next/link";
+import { IosSpinner } from "@/components/IosSpinner";
 
 export function AuthGuard({ children }: { children: React.ReactNode }) {
   const { user, loading, canView } = useAuth();
@@ -45,7 +46,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
   if (loading) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-[#f8fafc] text-slate-500 gap-3">
-        <div className="w-10 h-10 rounded-full border-2 border-[#f16623] border-t-transparent animate-spin" />
+        <IosSpinner className="w-10 h-10 text-[#f16623]" />
         <span className="text-xs font-medium tracking-wide">
           Verifying security credentials...
         </span>

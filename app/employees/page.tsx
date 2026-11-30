@@ -12,7 +12,6 @@ import {
   IndianRupee,
   CalendarCheck,
   Plus,
-  Loader2,
   Trash2,
   Search,
   CheckCircle2,
@@ -25,6 +24,7 @@ import {
   Briefcase,
   Route,
 } from "lucide-react";
+import { IosSpinner } from "@/components/IosSpinner";
 import {
   collection,
   addDoc,
@@ -489,7 +489,7 @@ export default function EmployeesPage() {
 
         {loading ? (
           <div className="py-8 flex flex-col items-center justify-center text-slate-400 gap-1.5">
-            <Loader2 className="w-5 h-5 animate-spin text-[#f16623]" />
+            <IosSpinner className="w-5 h-5 animate-spin text-[#f16623]" />
             <span className="text-xs font-normal">Loading employees from Firestore...</span>
           </div>
         ) : filteredEmployees.length === 0 ? (
@@ -1128,7 +1128,7 @@ export default function EmployeesPage() {
           {/* Progress message if submitting */}
           {isSubmitting && uploadProgressText && (
             <div className="flex items-center gap-2 p-2 rounded-[6px] bg-orange-50 border border-orange-200/60 text-xs text-[#f16623] font-normal">
-              <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+              <IosSpinner className="w-3.5 h-3.5 animate-spin shrink-0" />
               <span>{uploadProgressText}</span>
             </div>
           )}
@@ -1151,7 +1151,7 @@ export default function EmployeesPage() {
             >
               {isSubmitting ? (
                 <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <IosSpinner className="w-3.5 h-3.5 animate-spin" />
                   <span>Saving...</span>
                 </>
               ) : (

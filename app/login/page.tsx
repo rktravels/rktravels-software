@@ -13,7 +13,6 @@ import {
   Eye,
   EyeOff,
   AlertCircle,
-  Loader2,
   Building2,
   UserCheck,
   ArrowRight,
@@ -26,6 +25,7 @@ import {
   Smartphone,
   Info,
 } from "lucide-react";
+import { IosSpinner } from "@/components/IosSpinner";
 
 function LoginForm() {
   const router = useRouter();
@@ -276,7 +276,7 @@ function LoginForm() {
               >
                 {submitting ? (
                   <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <IosSpinner className="w-4 h-4 text-white" />
                     <span>Signing in as Admin...</span>
                   </>
                 ) : (
@@ -374,7 +374,7 @@ function LoginForm() {
               >
                 {submitting ? (
                   <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <IosSpinner className="w-4 h-4 text-white" />
                     <span>Verifying MPIN...</span>
                   </>
                 ) : (
@@ -539,7 +539,7 @@ export default function LoginPage() {
     <Suspense
       fallback={
         <div className="min-h-screen bg-white flex items-center justify-center">
-          <Loader2 className="w-8 h-8 text-[#f16623] animate-spin" />
+          <IosSpinner className="w-8 h-8 text-[#f16623]" />
         </div>
       }
     >

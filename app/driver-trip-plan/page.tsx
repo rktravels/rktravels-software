@@ -17,7 +17,6 @@ import {
   QrCode,
   CreditCard,
   Coins,
-  Loader2,
   Search,
   Filter,
   Car,
@@ -25,6 +24,7 @@ import {
   ChevronRight,
   Check,
 } from "lucide-react";
+import { IosSpinner } from "@/components/IosSpinner";
 import {
   collection,
   query,
@@ -541,7 +541,7 @@ export default function DriverTripPlanPage() {
       {/* TIMING-WISE TRIP MANIFEST CARDS */}
       {loading ? (
         <div className="py-12 flex flex-col items-center justify-center text-slate-400 gap-1.5 bg-white rounded-[6px] border border-slate-200">
-          <Loader2 className="w-5 h-5 animate-spin text-[#f16623]" />
+          <IosSpinner className="w-5 h-5 animate-spin text-[#f16623]" />
           <span className="text-xs font-normal">
             Loading driver trip plan...
           </span>
@@ -943,7 +943,7 @@ export default function DriverTripPlanPage() {
               >
                 {isSubmittingCompletion ? (
                   <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <IosSpinner className="w-3.5 h-3.5 animate-spin" />
                     <span>Saving...</span>
                   </>
                 ) : (

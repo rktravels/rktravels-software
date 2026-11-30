@@ -14,7 +14,6 @@ import {
   Building2,
   Layers,
   IndianRupee,
-  Loader2,
   Trash2,
   Pencil,
   CheckCircle2,
@@ -47,6 +46,7 @@ import {
   Mail,
   MessageSquare,
 } from "lucide-react";
+import { IosSpinner } from "@/components/IosSpinner";
 import {
   collection,
   addDoc,
@@ -2824,7 +2824,7 @@ export default function BookingsPage() {
               {loading ? (
                 <tr>
                   <td colSpan={9} className="py-12 text-center text-slate-400">
-                    <Loader2 className="w-5 h-5 animate-spin mx-auto mb-2 text-[#f16623]" />
+                    <IosSpinner className="w-5 h-5 animate-spin mx-auto mb-2 text-[#f16623]" />
                     <span className="font-normal text-xs">Loading trips...</span>
                   </td>
                 </tr>
@@ -3080,7 +3080,7 @@ export default function BookingsPage() {
         <div className="block lg:hidden p-2.5 sm:p-3 bg-slate-50/50 space-y-3">
           {loading ? (
             <div className="py-12 text-center text-slate-400 bg-white rounded-[8px] border border-slate-200">
-              <Loader2 className="w-5 h-5 animate-spin mx-auto mb-2 text-[#f16623]" />
+              <IosSpinner className="w-5 h-5 animate-spin mx-auto mb-2 text-[#f16623]" />
               <span className="font-normal text-xs">Loading trips...</span>
             </div>
           ) : filteredBookings.length === 0 ? (
@@ -3948,7 +3948,7 @@ export default function BookingsPage() {
                     className="h-[34px] max-h-[34px] px-4 rounded-[6px] border border-[#f16623] bg-orange-50 hover:bg-orange-100 text-[#f16623] text-xs font-medium transition flex items-center gap-1.5 cursor-pointer shadow-2xs disabled:opacity-50"
                   >
                     {isSubmitting ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <IosSpinner className="w-3.5 h-3.5 animate-spin" />
                     ) : (
                       <Check className="w-3.5 h-3.5 stroke-[2.5]" />
                     )}
@@ -4234,7 +4234,7 @@ export default function BookingsPage() {
                     className="h-[34px] max-h-[34px] px-4 rounded-[6px] border border-[#f16623] bg-orange-50 hover:bg-orange-100 text-[#f16623] text-xs font-medium transition flex items-center gap-1.5 cursor-pointer shadow-2xs disabled:opacity-50"
                   >
                     {isSubmitting ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <IosSpinner className="w-3.5 h-3.5 animate-spin" />
                     ) : (
                       <Check className="w-3.5 h-3.5 stroke-[2.5]" />
                     )}
@@ -4459,7 +4459,7 @@ export default function BookingsPage() {
                     className="h-[34px] max-h-[34px] px-4 rounded-[6px] border border-[#f16623] bg-orange-50 hover:bg-orange-100 text-[#f16623] text-xs font-medium transition flex items-center gap-1.5 cursor-pointer shadow-2xs disabled:opacity-50"
                   >
                     {isSubmitting ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <IosSpinner className="w-3.5 h-3.5 animate-spin" />
                     ) : (
                       <Check className="w-3.5 h-3.5 stroke-[2.5]" />
                     )}
@@ -4716,7 +4716,7 @@ export default function BookingsPage() {
                   >
                     {isSubmitting ? (
                       <>
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <IosSpinner className="w-3.5 h-3.5 animate-spin" />
                         <span>{editingBookingId ? "Updating Booking..." : "Saving Booking..."}</span>
                       </>
                     ) : (
@@ -5116,7 +5116,7 @@ export default function BookingsPage() {
                   >
                     {isClosingBooking ? (
                       <>
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <IosSpinner className="w-3.5 h-3.5 animate-spin" />
                         <span>Closing Booking...</span>
                       </>
                     ) : (
@@ -5441,7 +5441,7 @@ export default function BookingsPage() {
               >
                 {isCollectingPayment ? (
                   <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <IosSpinner className="w-3.5 h-3.5 animate-spin" />
                     <span>Recording...</span>
                   </>
                 ) : (
@@ -5680,7 +5680,7 @@ export default function BookingsPage() {
                 >
                   {isSendingEmail ? (
                     <>
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <IosSpinner className="w-3.5 h-3.5 animate-spin" />
                       <span>Sending PDF Email...</span>
                     </>
                   ) : (
@@ -6024,7 +6024,7 @@ export default function BookingsPage() {
                     >
                       {isSendingWhatsAppModal ? (
                         <>
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          <IosSpinner className="w-3.5 h-3.5 animate-spin" />
                           <span>Dispatching WhatsApp...</span>
                         </>
                       ) : (

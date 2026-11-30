@@ -9,7 +9,6 @@ import {
   Clock,
   Building2,
   PhoneCall,
-  Loader2,
   CheckCircle2,
   AlertCircle,
   Banknote,
@@ -27,6 +26,7 @@ import {
   ExternalLink,
   Coins,
 } from "lucide-react";
+import { IosSpinner } from "@/components/IosSpinner";
 import {
   collection,
   query,
@@ -603,7 +603,7 @@ export default function CreditPage() {
       {/* Loading State */}
       {loading && (
         <div className="p-8 text-center bg-white rounded-[6px] border border-slate-200">
-          <Loader2 className="w-6 h-6 animate-spin text-[#f16623] mx-auto mb-2" />
+          <IosSpinner className="w-6 h-6 animate-spin text-[#f16623] mx-auto mb-2" />
           <p className="text-xs text-slate-500">Loading credit and outstanding ledgers...</p>
         </div>
       )}
@@ -1402,7 +1402,7 @@ export default function CreditPage() {
               >
                 {isSubmittingPayment ? (
                   <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <IosSpinner className="w-3.5 h-3.5 animate-spin" />
                     <span>Saving Payment...</span>
                   </>
                 ) : (

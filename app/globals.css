@@ -143,3 +143,18 @@ select:disabled,
   cursor: not-allowed !important;
 }
 
+/* 7. Authentic iOS Activity Indicator Animation */
+@keyframes ios-spinner {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-ios-spin {
+  animation: ios-spinner 0.85s steps(12, end) infinite;
+}
+
+

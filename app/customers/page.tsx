@@ -8,7 +8,6 @@ import {
   Phone,
   Mail,
   Plus,
-  Loader2,
   Trash2,
   Search,
   CheckCircle2,
@@ -16,6 +15,7 @@ import {
   PhoneCall,
   Send,
 } from "lucide-react";
+import { IosSpinner } from "@/components/IosSpinner";
 import {
   collection,
   addDoc,
@@ -263,7 +263,7 @@ export default function CustomersPage() {
 
         {loading ? (
           <div className="py-8 flex flex-col items-center justify-center text-slate-400 gap-1.5">
-            <Loader2 className="w-5 h-5 animate-spin text-[#f16623]" />
+            <IosSpinner className="w-5 h-5 animate-spin text-[#f16623]" />
             <span className="text-xs font-normal">Loading customers from Firestore...</span>
           </div>
         ) : filteredCustomers.length === 0 ? (
@@ -572,7 +572,7 @@ export default function CustomersPage() {
             >
               {isSubmitting ? (
                 <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <IosSpinner className="w-3.5 h-3.5 animate-spin" />
                   <span>Saving...</span>
                 </>
               ) : (

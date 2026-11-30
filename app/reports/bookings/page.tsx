@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { collection, query, orderBy, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { IosSpinner } from "@/components/IosSpinner";
 import {
   DateFilterPreset,
   computeDateRange,
@@ -823,7 +824,7 @@ export default function BookingsReportPage() {
                   {loading ? (
                     <tr>
                       <td colSpan={9} className="px-4 py-8 text-center text-slate-400">
-                        <RefreshCw className="w-4 h-4 animate-spin inline mr-1 text-[#f16623]" />
+                        <IosSpinner className="w-4 h-4 inline mr-1.5 text-[#f16623]" />
                         Loading bookings report...
                       </td>
                     </tr>
@@ -896,7 +897,7 @@ export default function BookingsReportPage() {
             <div className="block lg:hidden p-2.5 sm:p-3 bg-slate-50/50 space-y-2.5">
               {loading ? (
                 <div className="py-8 text-center text-slate-400 text-xs">
-                  <RefreshCw className="w-4 h-4 animate-spin inline mr-1 text-[#f16623]" />
+                  <IosSpinner className="w-4 h-4 inline mr-1.5 text-[#f16623]" />
                   Loading bookings report...
                 </div>
               ) : filteredBookings.length === 0 ? (

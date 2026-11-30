@@ -5,7 +5,6 @@ import Link from "next/link";
 import {
   Tags,
   Plus,
-  Loader2,
   Trash2,
   Search,
   CheckCircle2,
@@ -28,6 +27,7 @@ import {
   Check,
   Settings,
 } from "lucide-react";
+import { IosSpinner } from "@/components/IosSpinner";
 import {
   collection,
   addDoc,
@@ -1148,7 +1148,7 @@ interface CompanyOptionItem {
 
         {loading ? (
           <div className="py-12 flex flex-col items-center justify-center text-slate-400 gap-1.5">
-            <Loader2 className="w-5 h-5 animate-spin text-[#f16623]" />
+            <IosSpinner className="w-5 h-5 animate-spin text-[#f16623]" />
             <span className="text-xs font-normal">Loading tariffs matrix from Firestore...</span>
           </div>
         ) : filteredTariffs.length === 0 ? (
@@ -2861,7 +2861,7 @@ interface CompanyOptionItem {
               >
                 {isSubmitting ? (
                   <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <IosSpinner className="w-3.5 h-3.5 animate-spin" />
                     <span>Saving Tariff...</span>
                   </>
                 ) : (

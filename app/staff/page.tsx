@@ -6,7 +6,6 @@ import {
   ShieldCheck,
   Plus,
   Search,
-  Loader2,
   Trash2,
   Edit2,
   CheckCircle2,
@@ -28,6 +27,7 @@ import {
   Layers,
   Lock,
 } from "lucide-react";
+import { IosSpinner } from "@/components/IosSpinner";
 import {
   collection,
   query,
@@ -473,7 +473,7 @@ export default function StaffManagementPage() {
       <div className="bg-white rounded-[6px] border border-slate-200/80 shadow-xs overflow-hidden">
         {loading ? (
           <div className="p-12 flex flex-col items-center justify-center text-slate-400 gap-2">
-            <Loader2 className="w-6 h-6 animate-spin text-[#f16623]" />
+            <IosSpinner className="w-6 h-6 animate-spin text-[#f16623]" />
             <span className="text-xs">Loading staff records...</span>
           </div>
         ) : filteredStaff.length === 0 ? (
@@ -1088,7 +1088,7 @@ export default function StaffManagementPage() {
             >
               {isSubmitting ? (
                 <>
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  <IosSpinner className="w-3.5 h-3.5 animate-spin" />
                   <span>Saving Staff...</span>
                 </>
               ) : (

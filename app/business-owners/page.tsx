@@ -2,7 +2,8 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Building2 } from "lucide-react";
+import { Building2 } from "lucide-react";
+import { IosSpinner } from "@/components/IosSpinner";
 
 export default function BusinessOwnersRedirect() {
   const router = useRouter();
@@ -17,7 +18,7 @@ export default function BusinessOwnersRedirect() {
         <Building2 className="w-5 h-5 animate-pulse" />
       </div>
       <div className="flex items-center gap-2 text-xs text-slate-600 font-medium">
-        <Loader2 className="w-4 h-4 animate-spin text-[#f16623]" />
+        <IosSpinner className="w-4 h-4 animate-spin text-[#f16623]" />
         <span>Redirecting to Companies directory...</span>
       </div>
     </div>

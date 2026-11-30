@@ -5,7 +5,6 @@ import Link from "next/link";
 import {
   Briefcase,
   Plus,
-  Loader2,
   Trash2,
   Edit2,
   Search,
@@ -37,6 +36,7 @@ import {
   Layers,
   FileText,
 } from "lucide-react";
+import { IosSpinner } from "@/components/IosSpinner";
 import {
   collection,
   addDoc,
@@ -659,7 +659,7 @@ export default function CarVendorsPage() {
         {/* Data Table */}
         {loading ? (
           <div className="py-12 flex flex-col items-center justify-center text-slate-400 gap-2">
-            <Loader2 className="w-5 h-5 animate-spin text-[#f16623]" />
+            <IosSpinner className="w-5 h-5 animate-spin text-[#f16623]" />
             <span className="text-xs font-normal">Loading vendors from Firestore...</span>
           </div>
         ) : filteredVendors.length === 0 ? (
@@ -1266,7 +1266,7 @@ export default function CarVendorsPage() {
               disabled={isSubmitting}
               className="h-[34px] max-h-[34px] px-4 rounded-[6px] bg-[#f16623] text-white text-xs font-medium inline-flex items-center gap-1.5 shadow-xs shadow-[#f16623]/25 hover:bg-[#d95318] disabled:opacity-50 transition cursor-pointer"
             >
-              {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+              {isSubmitting && <IosSpinner className="w-3.5 h-3.5 animate-spin" />}
               <span>{editingVendorId ? "Update Vendor" : "Save Vendor"}</span>
             </button>
           </div>
@@ -1573,7 +1573,7 @@ export default function CarVendorsPage() {
 
                 {loadingVehicles ? (
                   <div className="py-8 flex flex-col items-center justify-center text-slate-400 gap-2">
-                    <Loader2 className="w-4 h-4 animate-spin text-[#f16623]" />
+                    <IosSpinner className="w-4 h-4 animate-spin text-[#f16623]" />
                     <span className="text-xs font-normal">Loading attached fleet...</span>
                   </div>
                 ) : attachedVehicles.length === 0 ? (
@@ -1791,7 +1791,7 @@ export default function CarVendorsPage() {
 
                   {loadingBookings ? (
                     <div className="py-8 flex flex-col items-center justify-center text-slate-400 gap-1.5">
-                      <Loader2 className="w-4 h-4 animate-spin text-[#f16623]" />
+                      <IosSpinner className="w-4 h-4 animate-spin text-[#f16623]" />
                       <span className="text-xs font-normal">Calculating month trips...</span>
                     </div>
                   ) : monthBookings.length === 0 ? (
@@ -1988,7 +1988,7 @@ export default function CarVendorsPage() {
                 onClick={handleConfirmDelete}
                 className="h-[32px] px-3.5 rounded-[6px] bg-rose-600 text-white text-xs font-medium inline-flex items-center gap-1.5 hover:bg-rose-700 transition cursor-pointer"
               >
-                {isDeleting && <Loader2 className="w-3 h-3 animate-spin" />}
+                {isDeleting && <IosSpinner className="w-3 h-3 animate-spin" />}
                 <span>Delete</span>
               </button>
             </div>

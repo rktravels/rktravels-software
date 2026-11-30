@@ -21,6 +21,7 @@ import {
   getStateCode,
 } from "@/lib/invoice-utils";
 import { useAuth } from "@/context/AuthContext";
+import { IosSpinner } from "@/components/IosSpinner";
 
 function WhatsAppIcon({ className = "w-3.5 h-3.5" }: { className?: string }) {
   return (
@@ -598,7 +599,7 @@ export function TaxInvoiceModal({
                 >
                   {isClosingBooking ? (
                     <>
-                      <span className="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                      <IosSpinner className="w-3.5 h-3.5 text-white" />
                       <span>Closing Booking...</span>
                     </>
                   ) : (
@@ -640,7 +641,7 @@ export function TaxInvoiceModal({
                 >
                   {isSendingWhatsApp ? (
                     <>
-                      <span className="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                      <IosSpinner className="w-3.5 h-3.5 text-white" />
                       <span>Sending...</span>
                     </>
                   ) : (
@@ -1298,7 +1299,7 @@ export function TaxInvoiceModal({
                 >
                   {isSendingWhatsApp ? (
                     <>
-                      <span className="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                      <IosSpinner className="w-3.5 h-3.5 text-white" />
                       <span>Sending WhatsApp...</span>
                     </>
                   ) : (

@@ -16,13 +16,13 @@ import {
   Receipt,
   Download,
   RefreshCw,
-  Loader2,
   Building2,
   User,
   CheckCircle2,
   Clock,
   Sparkles,
 } from "lucide-react";
+import { IosSpinner } from "@/components/IosSpinner";
 import {
   collection,
   query,
@@ -690,7 +690,7 @@ export default function PaymentsPage() {
         {/* 6. Transactions Table */}
         {loading ? (
           <div className="py-12 flex flex-col items-center justify-center text-slate-400 gap-2">
-            <Loader2 className="w-5 h-5 animate-spin text-[#f16623]" />
+            <IosSpinner className="w-5 h-5 animate-spin text-[#f16623]" />
             <span className="text-xs font-normal">Loading payments data...</span>
           </div>
         ) : filteredList.length === 0 ? (

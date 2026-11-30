@@ -5,7 +5,6 @@ import Link from "next/link";
 import {
   Tags,
   Plus,
-  Loader2,
   CheckCircle2,
   AlertCircle,
   Sparkles,
@@ -29,6 +28,7 @@ import {
   ChevronRight,
   Settings,
 } from "lucide-react";
+import { IosSpinner } from "@/components/IosSpinner";
 import {
   collection,
   serverTimestamp,
@@ -1055,7 +1055,7 @@ export default function CustomerTariffsPage() {
 
       {loading ? (
         <div className="bg-white p-12 rounded-[6px] border border-slate-200/80 flex flex-col items-center justify-center text-slate-400 gap-2">
-          <Loader2 className="w-6 h-6 animate-spin text-[#f16623]" />
+          <IosSpinner className="w-6 h-6 animate-spin text-[#f16623]" />
           <span className="text-xs">Loading Default Customer Tariff...</span>
         </div>
       ) : !defaultTariff ? (
@@ -2688,7 +2688,7 @@ export default function CustomerTariffsPage() {
               >
                 {isSubmitting ? (
                   <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <IosSpinner className="w-3.5 h-3.5 animate-spin" />
                     <span>Saving Rates...</span>
                   </>
                 ) : (

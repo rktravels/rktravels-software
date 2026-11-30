@@ -15,7 +15,6 @@ import {
   Building2,
   Layers,
   IndianRupee,
-  Loader2,
   PhoneCall,
   X,
   Clock,
@@ -40,6 +39,7 @@ import {
   ChevronDown,
   SlidersHorizontal,
 } from "lucide-react";
+import { IosSpinner } from "@/components/IosSpinner";
 import {
   collection,
   onSnapshot,
@@ -1405,7 +1405,7 @@ export default function DashboardPage() {
               {loading ? (
                 <tr>
                   <td colSpan={9} className="py-12 text-center text-slate-400">
-                    <Loader2 className="w-5 h-5 animate-spin mx-auto mb-2 text-[#f16623]" />
+                    <IosSpinner className="w-5 h-5 animate-spin mx-auto mb-2 text-[#f16623]" />
                     <span>Loading trips manifest...</span>
                   </td>
                 </tr>
@@ -1604,7 +1604,7 @@ export default function DashboardPage() {
         <div className="block lg:hidden p-2.5 sm:p-3 bg-slate-50/50 space-y-3">
           {loading ? (
             <div className="py-12 text-center text-slate-400">
-              <Loader2 className="w-5 h-5 animate-spin mx-auto mb-2 text-[#f16623]" />
+              <IosSpinner className="w-5 h-5 animate-spin mx-auto mb-2 text-[#f16623]" />
               <span className="text-xs">Loading trips manifest...</span>
             </div>
           ) : displayedTableBookings.length === 0 ? (

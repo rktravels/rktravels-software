@@ -7,6 +7,7 @@ import {
   Printer,
   FileSpreadsheet,
 } from "lucide-react";
+import { IosSpinner } from "@/components/IosSpinner";
 import type { BookingRecord } from "@/app/bookings/page";
 
 function WhatsAppIcon({ className = "w-3.5 h-3.5" }: { className?: string }) {
@@ -357,7 +358,7 @@ export default function TripSheetModal({
             >
               {isSendingWhatsApp ? (
                 <>
-                  <span className="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                  <IosSpinner className="w-3.5 h-3.5 text-white" />
                   <span>Sending...</span>
                 </>
               ) : (
@@ -1115,7 +1116,7 @@ export default function TripSheetModal({
                 >
                   {isSendingWhatsApp ? (
                     <>
-                      <span className="w-3.5 h-3.5 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                      <IosSpinner className="w-3.5 h-3.5 text-white" />
                       <span>Sending WhatsApp...</span>
                     </>
                   ) : (

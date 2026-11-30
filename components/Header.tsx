@@ -11,6 +11,7 @@ import {
   RotateCw,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import { IosSpinner } from "@/components/IosSpinner";
 
 interface HeaderProps {
   onOpenMobile?: () => void;
@@ -74,11 +75,11 @@ export function Header({ onOpenMobile }: HeaderProps) {
           className="h-[34px] max-h-[34px] px-2.5 sm:px-3 rounded-[6px] border border-slate-200 bg-slate-50/70 hover:bg-slate-100 hover:border-slate-300 text-xs font-medium text-slate-700 hover:text-[#f16623] inline-flex items-center gap-1.5 transition cursor-pointer active:scale-95"
           aria-label="Reload page"
         >
-          <RotateCw
-            className={`w-3.5 h-3.5 transition-transform ${
-              isReloading ? "animate-spin text-[#f16623]" : "text-slate-500"
-            }`}
-          />
+          {isReloading ? (
+            <IosSpinner className="w-3.5 h-3.5 text-[#f16623]" />
+          ) : (
+            <RotateCw className="w-3.5 h-3.5 text-slate-500" />
+          )}
           <span className="hidden sm:inline">Reload</span>
         </button>
 

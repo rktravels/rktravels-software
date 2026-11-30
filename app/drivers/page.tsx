@@ -10,7 +10,6 @@ import {
   Route,
   Car,
   Plus,
-  Loader2,
   Trash2,
   Edit2,
   Search,
@@ -39,6 +38,7 @@ import {
   FileSpreadsheet,
   Download,
 } from "lucide-react";
+import { IosSpinner } from "@/components/IosSpinner";
 import {
   collection,
   addDoc,
@@ -1228,7 +1228,7 @@ export default function DriversPage() {
         {/* Data Table */}
         {loading ? (
           <div className="py-12 flex flex-col items-center justify-center text-slate-400 gap-2">
-            <Loader2 className="w-5 h-5 animate-spin text-[#f16623]" />
+            <IosSpinner className="w-5 h-5 animate-spin text-[#f16623]" />
             <span className="text-xs font-normal">Loading drivers from Firestore...</span>
           </div>
         ) : filteredDrivers.length === 0 ? (
@@ -1729,7 +1729,7 @@ export default function DriversPage() {
 
           {uploadProgressText && (
             <div className="flex items-center gap-2 p-2.5 rounded-[6px] text-xs font-normal border bg-orange-50 text-[#f16623] border-[#f16623]/30">
-              <Loader2 className="w-4 h-4 animate-spin text-[#f16623] shrink-0" />
+              <IosSpinner className="w-4 h-4 animate-spin text-[#f16623] shrink-0" />
               <span>{uploadProgressText}</span>
             </div>
           )}
@@ -2436,7 +2436,7 @@ export default function DriversPage() {
                     className="h-[34px] max-h-[34px] px-5 rounded-[6px] bg-[#f16623] text-white text-xs font-medium inline-flex items-center gap-1.5 shadow-xs shadow-[#f16623]/25 hover:bg-[#d95318] disabled:opacity-50 transition cursor-pointer"
                   >
                     {isSubmitting ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <IosSpinner className="w-3.5 h-3.5 animate-spin" />
                     ) : (
                       <Check className="w-3.5 h-3.5" />
                     )}
@@ -2792,7 +2792,7 @@ export default function DriversPage() {
               <div className="space-y-1.5 p-3 bg-slate-50 border border-slate-200 rounded-[6px]">
                 <div className="flex items-center justify-between text-xs text-slate-700 font-medium">
                   <span className="flex items-center gap-1.5">
-                    <Loader2 className="w-3.5 h-3.5 animate-spin text-[#f16623]" />
+                    <IosSpinner className="w-3.5 h-3.5 animate-spin text-[#f16623]" />
                     <span>Saving drivers to Firestore...</span>
                   </span>
                   <span className="font-mono">{importProgress}%</span>
@@ -2828,7 +2828,7 @@ export default function DriversPage() {
                 disabled={isImporting || parsedDrivers.length === 0}
                 className="h-[34px] px-4 rounded-[6px] bg-[#f16623] hover:bg-[#d95318] text-white text-xs font-medium shadow-xs shadow-[#f16623]/25 transition inline-flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
               >
-                {isImporting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+                {isImporting ? <IosSpinner className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
                 <span>
                   {isImporting ? "Importing Drivers..." : `Import ${parsedDrivers.length} Drivers`}
                 </span>
@@ -2868,7 +2868,7 @@ export default function DriversPage() {
                 onClick={handleConfirmDelete}
                 className="h-[32px] px-3.5 rounded-[6px] bg-rose-600 text-white text-xs font-medium inline-flex items-center gap-1.5 hover:bg-rose-700 transition cursor-pointer"
               >
-                {isDeleting && <Loader2 className="w-3 h-3 animate-spin" />}
+                {isDeleting && <IosSpinner className="w-3 h-3 animate-spin" />}
                 <span>Delete</span>
               </button>
             </div>

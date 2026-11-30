@@ -5,7 +5,6 @@ import Link from "next/link";
 import {
   Car,
   Plus,
-  Loader2,
   Trash2,
   Edit2,
   Search,
@@ -37,6 +36,7 @@ import {
   Copy,
   ChevronDown,
 } from "lucide-react";
+import { IosSpinner } from "@/components/IosSpinner";
 import {
   collection,
   addDoc,
@@ -1262,7 +1262,7 @@ export default function VehiclesPage() {
         {/* Data Table */}
         {loading ? (
           <div className="py-10 flex flex-col items-center justify-center text-slate-400 gap-1.5">
-            <Loader2 className="w-5 h-5 animate-spin text-[#f16623]" />
+            <IosSpinner className="w-5 h-5 animate-spin text-[#f16623]" />
             <span className="text-xs font-normal">Loading fleet from Firestore...</span>
           </div>
         ) : filteredVehicles.length === 0 ? (
@@ -1681,7 +1681,7 @@ export default function VehiclesPage() {
 
           {uploadProgressText && (
             <div className="flex items-center gap-2 p-2.5 rounded-[6px] text-xs font-normal border bg-orange-50 text-[#f16623] border-[#f16623]/30">
-              <Loader2 className="w-4 h-4 animate-spin text-[#f16623] shrink-0" />
+              <IosSpinner className="w-4 h-4 animate-spin text-[#f16623] shrink-0" />
               <span>{uploadProgressText}</span>
             </div>
           )}
@@ -2051,7 +2051,7 @@ export default function VehiclesPage() {
                       className="h-[34px] max-h-[34px] px-3.5 rounded-[6px] border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-medium transition inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-70"
                     >
                       {isSubmitting ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <IosSpinner className="w-3.5 h-3.5 animate-spin" />
                       ) : (
                         <Check className="w-3.5 h-3.5" />
                       )}
@@ -2603,7 +2603,7 @@ export default function VehiclesPage() {
                   >
                     {isSubmitting ? (
                       <>
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <IosSpinner className="w-3.5 h-3.5 animate-spin" />
                         <span>Saving Vehicle...</span>
                       </>
                     ) : (
@@ -2997,7 +2997,7 @@ export default function VehiclesPage() {
               <div className="space-y-1.5 p-3 bg-slate-50 border border-slate-200 rounded-[6px]">
                 <div className="flex items-center justify-between text-xs text-slate-700 font-medium">
                   <span className="truncate flex items-center gap-1.5">
-                    <Loader2 className="w-3.5 h-3.5 animate-spin text-[#f16623]" />
+                    <IosSpinner className="w-3.5 h-3.5 animate-spin text-[#f16623]" />
                     <span>{importStatusText || "Processing bulk import..."}</span>
                   </span>
                   <span className="font-mono">{importProgress}%</span>
@@ -3033,7 +3033,7 @@ export default function VehiclesPage() {
                 disabled={isImporting || parsedVehicles.length === 0}
                 className="h-[34px] px-4 rounded-[6px] bg-[#f16623] hover:bg-[#d95318] text-white text-xs font-medium shadow-xs shadow-[#f16623]/25 transition inline-flex items-center gap-1.5 disabled:opacity-50"
               >
-                {isImporting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+                {isImporting ? <IosSpinner className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
                 <span>
                   {isImporting ? "Importing Vehicles..." : `Import ${parsedVehicles.length} Vehicles`}
                 </span>
@@ -3080,7 +3080,7 @@ export default function VehiclesPage() {
                 disabled={isDeleting}
                 className="h-[32px] px-3.5 rounded-[6px] bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium inline-flex items-center gap-1.5 transition"
               >
-                {isDeleting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
+                {isDeleting ? <IosSpinner className="w-3.5 h-3.5 animate-spin" /> : null}
                 <span>{isDeleting ? "Deleting..." : "Yes, Delete"}</span>
               </button>
             </div>
