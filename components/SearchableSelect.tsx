@@ -23,6 +23,8 @@ interface SearchableSelectProps {
   id?: string;
   allowClear?: boolean;
   creatable?: boolean;
+  creatableLabel?: string;
+  onCreateClick?: (searchTerm: string) => void;
   icon?: React.ReactNode;
 }
 
@@ -44,6 +46,8 @@ export function SearchableSelect({
   id,
   allowClear = false,
   creatable = false,
+  creatableLabel,
+  onCreateClick,
   icon,
 }: SearchableSelectProps) {
   const [isOpen, setIsOpen] = useState(false);
@@ -171,6 +175,16 @@ export function SearchableSelect({
     setSearchTerm("");
   };
 
+  const handleCreateOption = (typed: string) => {
+    if (onCreateClick) {
+      setIsOpen(false);
+      setSearchTerm("");
+      onCreateClick(typed);
+    } else {
+      handleSelect(typed);
+    }
+  };
+
   const getBadgeClass = (color?: string) => {
     switch (color) {
       case "green":
@@ -283,7 +297,7 @@ export function SearchableSelect({
                       if (filteredOptions.length > 0) {
                         handleSelect(filteredOptions[0].value);
                       } else if (creatable && searchTerm.trim()) {
-                        handleSelect(searchTerm.trim());
+                        handleCreateOption(searchTerm.trim());
                       }
                     }
                   }}
@@ -320,18 +334,20 @@ export function SearchableSelect({
                     role="option"
                     aria-selected={false}
                     tabIndex={0}
-                    onClick={() => handleSelect(searchTerm.trim())}
+                    onClick={() => handleCreateOption(searchTerm.trim())}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" || e.key === " ") {
                         e.preventDefault();
-                        handleSelect(searchTerm.trim());
+                        handleCreateOption(searchTerm.trim());
                       }
                     }}
                     className="w-full px-2 py-1.5 mb-1 rounded-[4px] text-xs text-left flex items-center gap-1.5 text-[#f16623] bg-orange-50/70 hover:bg-orange-100/70 font-medium transition cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5 text-[#f16623] shrink-0" />
                     <span className="truncate">
-                      Use &quot;{searchTerm.trim()}&quot;
+                      {creatableLabel
+                        ? `${creatableLabel} "${searchTerm.trim()}"`
+                        : `Use "${searchTerm.trim()}"`}
                     </span>
                   </div>
                 )}
@@ -394,6 +410,30 @@ export function SearchableSelect({
                 })
               )}
             </div>
+
+            {onCreateClick && (
+              <div className="p-1.5 border-t border-slate-100 bg-slate-50/80">
+                <div
+                  role="option"
+                  aria-selected={false}
+                  tabIndex={0}
+                  onClick={() => handleCreateOption(searchTerm.trim())}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      handleCreateOption(searchTerm.trim());
+                    }
+                  }}
+                  className="w-full px-2 py-1.5 rounded-[4px] text-xs text-left flex items-center gap-1.5 text-[#f16623] bg-orange-50/80 hover:bg-orange-100/80 font-medium transition cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5 text-[#f16623] shrink-0" />
+                  <span className="truncate">
+                    {creatableLabel || "Add New"}
+                    {searchTerm.trim() ? ` "${searchTerm.trim()}"` : ""}
+                  </span>
+                </div>
+              </div>
+            )}
           </div>,
           document.body
         )}

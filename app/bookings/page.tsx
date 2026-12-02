@@ -63,6 +63,7 @@ import {
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { OffCanvas } from "@/components/OffCanvas";
+import { AddLocationOffCanvas } from "@/components/AddLocationOffCanvas";
 import { SearchableSelect, type SearchableSelectOption } from "@/components/SearchableSelect";
 import { CustomDatePicker } from "@/components/CustomDatePicker";
 import { CustomTimePicker } from "@/components/CustomTimePicker";
@@ -336,6 +337,8 @@ export default function BookingsPage() {
   const [dbLocations, setDbLocations] = useState<
     { id: string; name: string; state?: string; stateCode?: string; isActive?: boolean }[]
   >([]);
+  const [addLocationTarget, setAddLocationTarget] = useState<"from" | "to" | null>(null);
+  const [addLocationInitialName, setAddLocationInitialName] = useState("");
 
   const [selectedEntityId, setSelectedEntityId] = useState("");
   const [selectedEntityName, setSelectedEntityName] = useState("");
@@ -3662,6 +3665,11 @@ export default function BookingsPage() {
                     placeholder="Search & select pickup location..."
                     allowClear
                     creatable
+                    creatableLabel="Add Location"
+                    onCreateClick={(typed) => {
+                      setAddLocationInitialName(typed);
+                      setAddLocationTarget("from");
+                    }}
                     icon={<MapPin className="w-3.5 h-3.5 text-slate-400" />}
                   />
                 </div>
@@ -3677,6 +3685,11 @@ export default function BookingsPage() {
                     placeholder="Search & select drop location..."
                     allowClear
                     creatable
+                    creatableLabel="Add Location"
+                    onCreateClick={(typed) => {
+                      setAddLocationInitialName(typed);
+                      setAddLocationTarget("to");
+                    }}
                     icon={<Navigation className="w-3.5 h-3.5 text-slate-400" />}
                   />
                 </div>
@@ -6306,6 +6319,28 @@ export default function BookingsPage() {
           </div>
         </div>
       )}
+
+      {/* Add New Location Drawer (triggered from From / To Location in Add/Edit Booking) */}
+      <AddLocationOffCanvas
+        isOpen={addLocationTarget !== null}
+        onClose={() => {
+          setAddLocationTarget(null);
+          setAddLocationInitialName("");
+        }}
+        initialName={addLocationInitialName}
+        onLocationSaved={(loc) => {
+          setDbLocations((prev) =>
+            prev.some((existing) => existing.id === loc.id) ? prev : [...prev, loc]
+          );
+          if (addLocationTarget === "from") {
+            setFromLocation(loc.name);
+          } else if (addLocationTarget === "to") {
+            setToLocation(loc.name);
+          }
+          setAddLocationTarget(null);
+          setAddLocationInitialName("");
+        }}
+      />
     </div>
   );
 }

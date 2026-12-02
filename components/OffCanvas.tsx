@@ -12,6 +12,7 @@ interface OffCanvasProps {
   contentClassName?: string;
   size?: "md" | "lg" | "xl" | "2xl" | "3xl";
   widthClassName?: string;
+  zIndexClassName?: string;
 }
 
 export function OffCanvas({
@@ -23,16 +24,18 @@ export function OffCanvas({
   contentClassName,
   size = "md",
   widthClassName,
+  zIndexClassName = "z-50",
 }: OffCanvasProps) {
-  // Prevent body scroll when open
+  // Prevent body scroll when open; restore only when no other OffCanvas remains open
   useEffect(() => {
     if (isOpen) {
       document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "";
     }
     return () => {
-      document.body.style.overflow = "";
+      const remaining = document.querySelectorAll('[data-offcanvas-open="true"]');
+      if (remaining.length === 0) {
+        document.body.style.overflow = "";
+      }
     };
   }, [isOpen]);
 
@@ -50,7 +53,10 @@ export function OffCanvas({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden">
+    <div
+      data-offcanvas-open="true"
+      className={`fixed inset-0 ${zIndexClassName} overflow-hidden`}
+    >
       {/* Dimmed backdrop */}
       <div
         className="fixed inset-0 bg-black/40 backdrop-blur-xs transition-opacity duration-200"
