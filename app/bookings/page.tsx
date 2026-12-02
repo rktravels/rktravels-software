@@ -410,6 +410,15 @@ export default function BookingsPage() {
   const [travelledPlaces, setTravelledPlaces] = useState<string[]>([]);
   const [citySearchQuery, setCitySearchQuery] = useState("");
   const [showCityDropdown, setShowCityDropdown] = useState(false);
+  const [cityMenuCoords, setCityMenuCoords] = useState<{
+    left: number;
+    width: number;
+    top?: number;
+    bottom?: number;
+    listMaxHeight: number;
+  } | null>(null);
+  const cityInputWrapperRef = useRef<HTMLDivElement>(null);
+  const cityMenuRef = useRef<HTMLDivElement>(null);
   const [notes, setNotes] = useState("");
 
   // =========================================================================
@@ -470,6 +479,58 @@ export default function BookingsPage() {
       closeMenuTimeoutRef.current = null;
     }
   };
+
+  // Portal positioning & outside-click handling for Travelled Places multi-select
+  useEffect(() => {
+    if (!showCityDropdown) return;
+
+    const updateCityPos = () => {
+      if (!cityInputWrapperRef.current) return;
+      const rect = cityInputWrapperRef.current.getBoundingClientRect();
+      const margin = 8;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const width = Math.min(rect.width, vw - margin * 2);
+      const left = Math.min(Math.max(margin, rect.left), vw - width - margin);
+      const spaceBelow = vh - rect.bottom - margin;
+      const spaceAbove = rect.top - margin;
+      const openUpward = spaceBelow < 200 && spaceAbove > spaceBelow;
+      const avail = Math.max(120, openUpward ? spaceAbove : spaceBelow);
+      const listMaxHeight = Math.min(220, Math.max(100, avail - 36));
+
+      if (openUpward) {
+        setCityMenuCoords({ left, width, bottom: vh - rect.top + 4, listMaxHeight });
+      } else {
+        setCityMenuCoords({ left, width, top: rect.bottom + 4, listMaxHeight });
+      }
+    };
+
+    const handleMouseDown = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (
+        !cityInputWrapperRef.current?.contains(target) &&
+        !cityMenuRef.current?.contains(target)
+      ) {
+        setShowCityDropdown(false);
+      }
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setShowCityDropdown(false);
+    };
+
+    updateCityPos();
+    window.addEventListener("scroll", updateCityPos, true);
+    window.addEventListener("resize", updateCityPos);
+    document.addEventListener("mousedown", handleMouseDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("scroll", updateCityPos, true);
+      window.removeEventListener("resize", updateCityPos);
+      document.removeEventListener("mousedown", handleMouseDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [showCityDropdown]);
 
   // Close popover when clicking outside, scrolling anywhere, or resizing
   useEffect(() => {
@@ -1434,6 +1495,8 @@ export default function BookingsPage() {
     setStartingKm("");
     setEndingKm("");
     setTravelledPlaces([]);
+    setCitySearchQuery("");
+    setShowCityDropdown(false);
     setNotes("");
     setTolls("");
     setParking("");
@@ -1509,7 +1572,9 @@ export default function BookingsPage() {
         ? String(booking.endingKm)
         : ""
     );
-    setTravelledPlaces(booking.travelledPlaces || []);
+    setTravelledPlaces(Array.isArray(booking.travelledPlaces) ? booking.travelledPlaces : []);
+    setCitySearchQuery("");
+    setShowCityDropdown(false);
     setNotes(booking.notes || "");
     setTolls(booking.tolls ? String(booking.tolls) : "");
     setParking(booking.parking ? String(booking.parking) : "");
@@ -4164,75 +4229,207 @@ export default function BookingsPage() {
 
               {/* Travelled Places Multi-select with Search */}
               <div className="space-y-1 pt-1">
-                <label className="text-[10px] font-medium text-slate-600 uppercase tracking-wider block">
-                  TRAVELLED PLACES / CITIES (MULTI-SELECT)
-                </label>
-
-                {/* Selected City Badges */}
-                <div className="flex flex-wrap gap-1 mb-1.5">
-                  {travelledPlaces.map((city) => (
-                    <span
-                      key={city}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] bg-orange-50 text-[#f16623] border border-[#f16623]/30 font-medium"
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-[10px] font-medium text-slate-600 uppercase tracking-wider block">
+                    TRAVELLED PLACES / CITIES (MULTI-SELECT)
+                  </label>
+                  {travelledPlaces.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setTravelledPlaces([])}
+                      className="text-[10px] text-rose-600 hover:text-rose-700 hover:underline font-medium cursor-pointer"
                     >
-                      <span>{city}</span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setTravelledPlaces(
-                            travelledPlaces.filter((c) => c !== city)
-                          )
-                        }
-                        className="hover:text-rose-600 cursor-pointer"
-                      >
-                        <X className="w-3 h-3" />
-                      </button>
-                    </span>
-                  ))}
+                      Clear all ({travelledPlaces.length})
+                    </button>
+                  )}
                 </div>
 
-                {/* Searchable Input to Add Cities */}
-                <div className="relative">
+                {/* Selected City Badges */}
+                {travelledPlaces.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 mb-1.5">
+                    {travelledPlaces.map((city) => (
+                      <span
+                        key={city}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] bg-orange-50 text-[#f16623] border border-[#f16623]/30 font-medium"
+                      >
+                        <span>{city}</span>
+                        <button
+                          type="button"
+                          aria-label={`Remove ${city}`}
+                          onClick={() =>
+                            setTravelledPlaces((prev) =>
+                              prev.filter((c) => c !== city)
+                            )
+                          }
+                          className="p-0.5 rounded-full hover:bg-orange-100 hover:text-rose-600 transition cursor-pointer"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+
+                {/* Searchable Input to Add / Deselect Cities */}
+                <div className="relative" ref={cityInputWrapperRef}>
                   <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
-                    placeholder="Search city to add (e.g. Hyderabad, Warangal, Vijayawada)..."
+                    placeholder="Search city to select or deselect (e.g. Hyderabad, Vijayawada)..."
                     value={citySearchQuery}
                     onFocus={() => setShowCityDropdown(true)}
-                    onBlur={() => setTimeout(() => setShowCityDropdown(false), 180)}
+                    onClick={() => setShowCityDropdown(true)}
                     onChange={(e) => {
                       setCitySearchQuery(e.target.value);
                       setShowCityDropdown(true);
                     }}
-                    className="w-full h-[34px] max-h-[34px] pl-8 pr-3 text-xs bg-white border border-slate-200 rounded-[6px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#f16623] font-normal"
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && citySearchQuery.trim()) {
+                        e.preventDefault();
+                        const val = citySearchQuery.trim();
+                        setTravelledPlaces((prev) =>
+                          prev.includes(val) ? prev : [...prev, val]
+                        );
+                        setCitySearchQuery("");
+                      }
+                    }}
+                    className="w-full h-[34px] max-h-[34px] pl-8 pr-8 text-xs bg-white border border-slate-200 rounded-[6px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#f16623] font-normal"
                   />
-
-                  {/* Dropdown Options */}
-                  {showCityDropdown && (
-                    <div className="absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-[6px] shadow-lg max-h-48 overflow-y-auto z-[9999]">
-                      {ALL_CITIES_LIST.filter(
-                        (c) =>
-                          c.toLowerCase().includes(citySearchQuery.toLowerCase()) &&
-                          !travelledPlaces.includes(c)
-                      )
-                        .slice(0, 15)
-                        .map((city) => (
-                          <button
-                            key={city}
-                            type="button"
-                            onClick={() => {
-                              setTravelledPlaces([...travelledPlaces, city]);
-                              setCitySearchQuery("");
-                              setShowCityDropdown(false);
-                            }}
-                            className="w-full text-left px-3 py-1.5 text-xs text-slate-700 hover:bg-orange-50 hover:text-[#f16623] transition flex items-center justify-between cursor-pointer"
-                          >
-                            <span>{city}</span>
-                            <Plus className="w-3 h-3 text-slate-400" />
-                          </button>
-                        ))}
-                    </div>
+                  {citySearchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setCitySearchQuery("")}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-0.5 cursor-pointer"
+                      aria-label="Clear city search"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
                   )}
+
+                  {/* Portaled Dropdown Options (always on top, supports select & deselect) */}
+                  {typeof document !== "undefined" &&
+                    showCityDropdown &&
+                    cityMenuCoords &&
+                    createPortal(
+                      <div
+                        ref={cityMenuRef}
+                        style={{
+                          position: "fixed",
+                          left: `${cityMenuCoords.left}px`,
+                          width: `${cityMenuCoords.width}px`,
+                          ...(cityMenuCoords.top !== undefined
+                            ? { top: `${cityMenuCoords.top}px` }
+                            : { bottom: `${cityMenuCoords.bottom}px` }),
+                          zIndex: 999999,
+                        }}
+                        className="bg-white border border-slate-200 rounded-[6px] shadow-2xl overflow-hidden text-xs font-normal"
+                      >
+                        <div
+                          role="listbox"
+                          aria-multiselectable="true"
+                          style={{ maxHeight: `${cityMenuCoords.listMaxHeight}px` }}
+                          className="overflow-y-auto p-1 space-y-0.5"
+                        >
+                          {(() => {
+                            const q = citySearchQuery.trim().toLowerCase();
+                            const combinedCities = Array.from(
+                              new Set([
+                                ...travelledPlaces,
+                                ...dbLocations
+                                  .filter((l) => l.name && l.isActive !== false)
+                                  .map((l) => l.name),
+                                ...ALL_CITIES_LIST,
+                              ])
+                            );
+                            const matching = combinedCities
+                              .filter((c) => !q || c.toLowerCase().includes(q))
+                              .slice(0, 30);
+
+                            const exactExists = combinedCities.some(
+                              (c) => c.toLowerCase() === q
+                            );
+
+                            return (
+                              <>
+                                {q && !exactExists && (
+                                  <div
+                                    role="option"
+                                    aria-selected={false}
+                                    tabIndex={0}
+                                    onClick={() => {
+                                      const customCity = citySearchQuery.trim();
+                                      setTravelledPlaces((prev) =>
+                                        prev.includes(customCity)
+                                          ? prev
+                                          : [...prev, customCity]
+                                      );
+                                      setCitySearchQuery("");
+                                    }}
+                                    className="w-full text-left px-2.5 py-1.5 rounded-[4px] text-xs text-[#f16623] bg-orange-50/70 hover:bg-orange-100/70 font-medium transition flex items-center justify-between cursor-pointer"
+                                  >
+                                    <span>Add &quot;{citySearchQuery.trim()}&quot;</span>
+                                    <Plus className="w-3.5 h-3.5 text-[#f16623]" />
+                                  </div>
+                                )}
+
+                                {matching.length === 0 && !q ? (
+                                  <div className="py-3 text-center text-slate-400 text-xs">
+                                    No cities available
+                                  </div>
+                                ) : (
+                                  matching.map((city) => {
+                                    const isSelected = travelledPlaces.includes(city);
+                                    return (
+                                      <div
+                                        key={city}
+                                        role="option"
+                                        aria-selected={isSelected}
+                                        tabIndex={0}
+                                        onClick={() => {
+                                          setTravelledPlaces((prev) =>
+                                            prev.includes(city)
+                                              ? prev.filter((c) => c !== city)
+                                              : [...prev, city]
+                                          );
+                                        }}
+                                        className={`w-full text-left px-2.5 py-1.5 rounded-[4px] text-xs transition flex items-center justify-between cursor-pointer ${
+                                          isSelected
+                                            ? "bg-orange-50 text-[#f16623] font-medium"
+                                            : "text-slate-700 hover:bg-slate-50 hover:text-[#f16623]"
+                                        }`}
+                                      >
+                                        <span className="truncate">{city}</span>
+                                        {isSelected ? (
+                                          <span className="inline-flex items-center gap-1 text-[10px] text-[#f16623] shrink-0">
+                                            <Check className="w-3.5 h-3.5" />
+                                            <span>Selected</span>
+                                          </span>
+                                        ) : (
+                                          <Plus className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                        )}
+                                      </div>
+                                    );
+                                  })
+                                )}
+                              </>
+                            );
+                          })()}
+                        </div>
+                        <div className="px-2.5 py-1.5 border-t border-slate-100 bg-slate-50/80 flex items-center justify-between text-[11px]">
+                          <span className="text-slate-500">
+                            {travelledPlaces.length} selected (click to toggle)
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setShowCityDropdown(false)}
+                            className="h-6 px-2.5 rounded-[4px] bg-[#f16623] hover:bg-[#d95318] text-white font-medium text-[11px] cursor-pointer"
+                          >
+                            Done
+                          </button>
+                        </div>
+                      </div>,
+                      document.body
+                    )}
                 </div>
               </div>
 
