@@ -480,7 +480,9 @@ export function TaxInvoiceModal({
     .filter((i) => isPassThroughItem(i.description))
     .reduce((sum, i) => sum + i.amount, 0);
 
-  const totalInvoiceAmount = tripSubtotal + passThroughSubtotal;
+  const subtotalAmount = tripSubtotal + passThroughSubtotal;
+  const discountAmount = Math.max(0, Number(booking.discount) || 0);
+  const totalInvoiceAmount = Math.max(0, subtotalAmount - discountAmount);
 
   const advancePaid = booking.customerAdvance || 0;
   const balancePayable = Math.max(0, totalInvoiceAmount - advancePaid);
@@ -932,8 +934,31 @@ export function TaxInvoiceModal({
                 </div>
               </div>
 
-              {/* Right Column: Only Total (No Subtotal or Pass-through rows) */}
+              {/* Right Column: Subtotal, Discount (if any), Total, and Advance */}
               <div className="sm:col-span-5 print:col-span-5 text-xs space-y-1">
+                {discountAmount > 0 && (
+                  <div className="pb-1 text-[11px] space-y-0.5">
+                    <div className="flex justify-between text-slate-600">
+                      <span>Subtotal</span>
+                      <span className="font-mono">
+                        ₹{subtotalAmount.toLocaleString("en-IN", {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        })}
+                      </span>
+                    </div>
+                    <div className="flex justify-between text-rose-600 font-medium">
+                      <span>Less: Discount</span>
+                      <span className="font-mono">
+                        − ₹{discountAmount.toLocaleString("en-IN", {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        })}
+                      </span>
+                    </div>
+                  </div>
+                )}
+
                 {/* Grand Total */}
                 <div className="border-t-2 border-b-2 border-slate-900 py-1.5 flex justify-between items-baseline">
                   <span className="font-black text-sm uppercase text-slate-900">

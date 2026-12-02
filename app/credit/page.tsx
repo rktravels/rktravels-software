@@ -80,6 +80,7 @@ export interface CreditBookingRecord {
   bookingStatus?: string;
   paymentStatus?: "Unpaid" | "Partial" | "Paid";
   grossAmount?: number;
+  discount?: number;
   netAmount?: number;
   receivedAmount?: number;
   balanceAmount?: number;
@@ -96,6 +97,13 @@ export interface CompanyCreditSummary {
   totalBalanceDue: number;
   bookings: CreditBookingRecord[];
   primaryContactPhone?: string;
+}
+
+function getNetBilledAmount(b: CreditBookingRecord): number {
+  if (b.grossAmount != null) {
+    return Math.max(0, Number(b.grossAmount) - (Number(b.discount) || 0));
+  }
+  return Number(b.netAmount) || 0;
 }
 
 export default function CreditPage() {
@@ -182,10 +190,7 @@ export default function CreditPage() {
   }, [pendingBookings]);
 
   const totalGrossValue = useMemo(() => {
-    return pendingBookings.reduce(
-      (sum, b) => sum + (Number(b.grossAmount) || Number(b.netAmount) || 0),
-      0
-    );
+    return pendingBookings.reduce((sum, b) => sum + getNetBilledAmount(b), 0);
   }, [pendingBookings]);
 
   const totalReceivedValue = useMemo(() => {
@@ -203,9 +208,9 @@ export default function CreditPage() {
       const compName =
         (b.customerName || b.companyName || "Direct Customer").trim();
       const existing = map.get(compName);
-      const gross = Number(b.grossAmount) || Number(b.netAmount) || 0;
+      const gross = getNetBilledAmount(b);
       const received = Number(b.receivedAmount) || 0;
-      const balance = Number(b.balanceAmount) || Math.max(0, gross - received);
+      const balance = b.balanceAmount ?? Math.max(0, gross - received);
 
       if (existing) {
         existing.pendingTripsCount += 1;
@@ -283,11 +288,7 @@ export default function CreditPage() {
     setCollectingBooking(b);
     const balance =
       b.balanceAmount ??
-      Math.max(
-        0,
-        (Number(b.grossAmount) || Number(b.netAmount) || 0) -
-          (Number(b.receivedAmount) || 0)
-      );
+      Math.max(0, getNetBilledAmount(b) - (Number(b.receivedAmount) || 0));
     setCollectAmount(String(balance > 0 ? balance : ""));
     setCollectDate(new Date().toISOString().split("T")[0]);
     setCollectMode("UPI");
@@ -336,7 +337,7 @@ export default function CreditPage() {
       collectingBooking.balanceAmount ??
       Math.max(
         0,
-        (Number(collectingBooking.grossAmount) || Number(collectingBooking.netAmount) || 0) -
+        getNetBilledAmount(collectingBooking) -
           (Number(collectingBooking.receivedAmount) || 0)
       );
 
@@ -353,10 +354,7 @@ export default function CreditPage() {
       const now = new Date();
       const currentReceived = Number(collectingBooking.receivedAmount) || 0;
       const newReceived = currentReceived + amountNum;
-      const totalPayable =
-        Number(collectingBooking.grossAmount) ||
-        Number(collectingBooking.netAmount) ||
-        0;
+      const totalPayable = getNetBilledAmount(collectingBooking);
       const newBalance = Math.max(0, totalPayable - newReceived);
 
       let newPayStatus: "Unpaid" | "Partial" | "Paid" = "Partial";
@@ -724,8 +722,7 @@ export default function CreditPage() {
                           </thead>
                           <tbody className="divide-y divide-slate-100">
                             {comp.bookings.map((b) => {
-                              const totalBill =
-                                Number(b.grossAmount) || Number(b.netAmount) || 0;
+                              const totalBill = getNetBilledAmount(b);
                               const paid = Number(b.receivedAmount) || 0;
                               const balance =
                                 b.balanceAmount ?? Math.max(0, totalBill - paid);
@@ -776,7 +773,12 @@ export default function CreditPage() {
 
                                   {/* Total Bill */}
                                   <td className="py-2.5 px-3 text-right font-mono text-slate-700">
-                                    ₹{totalBill.toLocaleString("en-IN")}
+                                    <div>₹{totalBill.toLocaleString("en-IN")}</div>
+                                    {b.discount && b.discount > 0 ? (
+                                      <div className="text-[10px] text-rose-600">
+                                        Disc: − ₹{b.discount.toLocaleString("en-IN")}
+                                      </div>
+                                    ) : null}
                                   </td>
 
                                   {/* Paid / Advance */}
@@ -837,8 +839,7 @@ export default function CreditPage() {
                       {/* Mobile & Tablet Card UI (Hidden on Desktop) */}
                       <div className="block lg:hidden space-y-2.5">
                         {comp.bookings.map((b) => {
-                          const totalBill =
-                            Number(b.grossAmount) || Number(b.netAmount) || 0;
+                          const totalBill = getNetBilledAmount(b);
                           const paid = Number(b.receivedAmount) || 0;
                           const balance =
                             b.balanceAmount ?? Math.max(0, totalBill - paid);
@@ -968,8 +969,7 @@ export default function CreditPage() {
                   </tr>
                 ) : (
                   filteredBookings.map((b) => {
-                    const totalBill =
-                      Number(b.grossAmount) || Number(b.netAmount) || 0;
+                    const totalBill = getNetBilledAmount(b);
                     const paid = Number(b.receivedAmount) || 0;
                     const balance =
                       b.balanceAmount ?? Math.max(0, totalBill - paid);
@@ -1008,7 +1008,12 @@ export default function CreditPage() {
                         </td>
 
                         <td className="py-2.5 px-3 text-right font-mono text-slate-700">
-                          ₹{totalBill.toLocaleString("en-IN")}
+                          <div>₹{totalBill.toLocaleString("en-IN")}</div>
+                          {b.discount && b.discount > 0 ? (
+                            <div className="text-[10px] text-rose-600">
+                              Disc: − ₹{b.discount.toLocaleString("en-IN")}
+                            </div>
+                          ) : null}
                         </td>
 
                         <td className="py-2.5 px-3 text-right font-mono text-emerald-600">
@@ -1065,8 +1070,7 @@ export default function CreditPage() {
               </div>
             ) : (
               filteredBookings.map((b) => {
-                const totalBill =
-                  Number(b.grossAmount) || Number(b.netAmount) || 0;
+                const totalBill = getNetBilledAmount(b);
                 const paid = Number(b.receivedAmount) || 0;
                 const balance =
                   b.balanceAmount ?? Math.max(0, totalBill - paid);
@@ -1182,9 +1186,23 @@ export default function CreditPage() {
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-500">Total Billed:</span>
+                <span className="text-slate-500">Gross Bill:</span>
                 <span className="font-mono text-slate-800">
                   ₹{(Number(collectingBooking.grossAmount) || Number(collectingBooking.netAmount) || 0).toLocaleString("en-IN")}
+                </span>
+              </div>
+              {collectingBooking.discount && collectingBooking.discount > 0 ? (
+                <div className="flex justify-between text-rose-600">
+                  <span>Less: Discount:</span>
+                  <span className="font-mono">
+                    − ₹{collectingBooking.discount.toLocaleString("en-IN")}
+                  </span>
+                </div>
+              ) : null}
+              <div className="flex justify-between">
+                <span className="text-slate-500">Total Billed:</span>
+                <span className="font-mono text-slate-800 font-medium">
+                  ₹{getNetBilledAmount(collectingBooking).toLocaleString("en-IN")}
                 </span>
               </div>
               <div className="flex justify-between">
@@ -1445,9 +1463,17 @@ export default function CreditPage() {
               <div className="flex justify-between items-center pt-1 border-t border-slate-200">
                 <span className="text-slate-500">Total Bill:</span>
                 <span className="font-mono font-medium text-slate-900">
-                  ₹{(Number(historyBooking.grossAmount) || Number(historyBooking.netAmount) || 0).toLocaleString("en-IN")}
+                  ₹{getNetBilledAmount(historyBooking).toLocaleString("en-IN")}
                 </span>
               </div>
+              {historyBooking.discount && historyBooking.discount > 0 ? (
+                <div className="flex justify-between items-center text-rose-600">
+                  <span>Discount Applied:</span>
+                  <span className="font-mono">
+                    − ₹{historyBooking.discount.toLocaleString("en-IN")}
+                  </span>
+                </div>
+              ) : null}
               <div className="flex justify-between items-center">
                 <span className="text-emerald-700">Total Collected:</span>
                 <span className="font-mono font-medium text-emerald-600">

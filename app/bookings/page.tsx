@@ -69,7 +69,7 @@ import { CustomTimePicker } from "@/components/CustomTimePicker";
 import { ALL_INDIA_STATES_DATA } from "@/lib/locations-data";
 import { TaxInvoiceModal } from "@/components/TaxInvoiceModal";
 import TripSheetModal from "@/components/TripSheetModal";
-import { generateNextInvoiceNumber } from "@/lib/invoice-utils";
+import { generateNextInvoiceNumber, generateNextBookingNumber } from "@/lib/invoice-utils";
 import { useAuth } from "@/context/AuthContext";
 
 // --- Types & Data Models ---
@@ -1623,11 +1623,22 @@ export default function BookingsPage() {
 
     try {
       const now = new Date();
-      const bookingNumber = `BK-${now.getFullYear()}${String(
-        now.getMonth() + 1
-      ).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}-${Math.floor(
-        1000 + Math.random() * 9000
-      )}`;
+      let bookingNumber = "";
+      if (!editingBookingId) {
+        let allBookingsForSeq: { bookingNumber?: string }[] = bookings;
+        try {
+          const snap = await getDocs(collection(db, "bookings"));
+          const fresh = snap.docs.map((d) => ({
+            bookingNumber: d.data()?.bookingNumber as string | undefined,
+          }));
+          if (fresh.length > 0) {
+            allBookingsForSeq = [...bookings, ...fresh];
+          }
+        } catch (seqErr) {
+          console.warn("Could not fetch latest bookings for sequence, using local state:", seqErr);
+        }
+        bookingNumber = generateNextBookingNumber(allBookingsForSeq, now);
+      }
 
       const initialPaymentHistory: PaymentHistoryItem[] = [];
       const advanceNum = pricingBreakdown.customerAdvance;
@@ -1655,6 +1666,15 @@ export default function BookingsPage() {
 
       // Handle UPDATE EXISTING BOOKING
       if (editingBookingId) {
+        const existingBooking = bookings.find((b) => b.id === editingBookingId);
+        const extraCollected = Math.max(
+          0,
+          (Number(existingBooking?.receivedAmount) || 0) -
+            (Number(existingBooking?.customerAdvance) || 0)
+        );
+        const updatedReceived = advanceNum + extraCollected;
+        const updatedBalance = Math.max(0, pricingBreakdown.netAmount - extraCollected);
+
         const updatePayload: Record<string, any> = {
           clientType,
           customerType: clientType,
@@ -1718,8 +1738,8 @@ export default function BookingsPage() {
           showFuelInInvoice: pricingBreakdown.showFuelInInvoice,
           grossAmount: pricingBreakdown.grossAmount,
           netAmount: pricingBreakdown.netAmount,
-          receivedAmount: advanceNum,
-          balanceAmount: pricingBreakdown.netAmount,
+          receivedAmount: updatedReceived,
+          balanceAmount: updatedBalance,
 
           bookingStatus: bookingStatus,
           paymentStatus: autoPaymentStatus,
@@ -2266,8 +2286,11 @@ export default function BookingsPage() {
       const now = new Date();
       const currentReceived = Number(collectingBooking.receivedAmount) || 0;
       const newReceived = currentReceived + amountNum;
-      const totalPayable =
-        Number(collectingBooking.grossAmount) || Number(collectingBooking.netAmount) || 0;
+      const totalPayable = Math.max(
+        0,
+        (Number(collectingBooking.grossAmount) || Number(collectingBooking.netAmount) || 0) -
+          (collectingBooking.grossAmount ? Number(collectingBooking.discount) || 0 : 0)
+      );
       const newBalance = Math.max(0, totalPayable - newReceived);
 
       let newPayStatus: PaymentStatus = "Partial";
@@ -3224,7 +3247,12 @@ export default function BookingsPage() {
                   {/* Financials Row */}
                   <div className="bg-slate-50 rounded-[6px] px-3 py-2 flex items-center justify-between text-xs font-mono border border-slate-100">
                     <span className="text-slate-500 text-[11px]">Gross Amount:</span>
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center flex-wrap justify-end gap-2.5">
+                      {b.discount && b.discount > 0 ? (
+                        <span className="text-rose-600 text-[11px]">
+                          Disc: − ₹{b.discount.toLocaleString("en-IN")}
+                        </span>
+                      ) : null}
                       {b.customerAdvance > 0 && (
                         <span className="text-emerald-700 text-[11px]">
                           Adv: ₹{b.customerAdvance.toLocaleString("en-IN")}
@@ -4982,10 +5010,45 @@ export default function BookingsPage() {
                       DISCOUNT
                     </span>
                     <span className="font-mono text-rose-600">
-                      − ₹{viewingBooking.discount}
+                      − ₹{viewingBooking.discount.toLocaleString("en-IN")}
                     </span>
                   </div>
                 ) : null}
+              </div>
+            </div>
+
+            {/* Fare & Billing Summary */}
+            <div className="border border-slate-200 rounded-[6px] p-3 bg-slate-50/70 space-y-1.5 text-xs">
+              <span className="text-[10px] text-slate-400 uppercase font-medium block border-b border-slate-200/70 pb-1">
+                BILLING &amp; DISCOUNT SUMMARY
+              </span>
+              <div className="flex justify-between">
+                <span className="text-slate-600">Gross Amount</span>
+                <span className="font-mono font-medium text-slate-900">
+                  ₹{(viewingBooking.grossAmount || 0).toLocaleString("en-IN")}
+                </span>
+              </div>
+              {viewingBooking.discount && viewingBooking.discount > 0 ? (
+                <div className="flex justify-between text-rose-600">
+                  <span>Less: Discount</span>
+                  <span className="font-mono font-medium">
+                    − ₹{viewingBooking.discount.toLocaleString("en-IN")}
+                  </span>
+                </div>
+              ) : null}
+              {viewingBooking.customerAdvance > 0 && (
+                <div className="flex justify-between text-emerald-700">
+                  <span>Less: Customer Advance</span>
+                  <span className="font-mono font-medium">
+                    − ₹{viewingBooking.customerAdvance.toLocaleString("en-IN")}
+                  </span>
+                </div>
+              )}
+              <div className="flex justify-between pt-1 border-t border-slate-200 font-semibold text-slate-900">
+                <span>Balance Payable</span>
+                <span className="font-mono text-[#f16623]">
+                  ₹{(viewingBooking.balanceAmount ?? viewingBooking.netAmount ?? 0).toLocaleString("en-IN")}
+                </span>
               </div>
             </div>
 

@@ -3,6 +3,38 @@
  */
 
 /**
+ * Generate next sequential booking number in the format:
+ * BK + YYYY + NNNNN (5-digit zero-padded sequence, starting at 00001 each year)
+ * Example: BK202600001, BK202600002
+ * When year changes: BK202700001
+ */
+export function generateNextBookingNumber(
+  existingBookings: { bookingNumber?: string }[] = [],
+  targetDate: Date = new Date()
+): string {
+  const year = targetDate.getFullYear();
+  const prefix = `BK${year}`;
+
+  let maxSeq = 0;
+
+  for (const b of existingBookings) {
+    if (b.bookingNumber && b.bookingNumber.startsWith(prefix)) {
+      const rest = b.bookingNumber.slice(prefix.length);
+      if (/^\d+$/.test(rest)) {
+        const parsed = parseInt(rest, 10);
+        if (!isNaN(parsed) && parsed > maxSeq) {
+          maxSeq = parsed;
+        }
+      }
+    }
+  }
+
+  const nextSeq = maxSeq + 1;
+  const seqStr = String(nextSeq).padStart(5, "0");
+  return `${prefix}${seqStr}`;
+}
+
+/**
  * Generate next sequential invoice number in the format:
  * INV + YYYY + MM + NN (starts at 01 for each new month/year)
  * Example: INV20261001, INV20261002

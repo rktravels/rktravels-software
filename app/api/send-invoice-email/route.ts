@@ -63,7 +63,11 @@ export async function POST(req: NextRequest) {
       booking.clientName ||
       "Valued Customer";
 
-    const totalAmt = Number(booking.grossAmount || booking.netAmount || booking.baseFare || 0);
+    const discountAmt = Math.max(0, Number(booking.discount) || 0);
+    const totalAmt =
+      booking.grossAmount != null
+        ? Math.max(0, Number(booking.grossAmount) - discountAmt)
+        : Number(booking.netAmount || booking.baseFare || 0);
 
     // 2. Clean Email Body (just the message and invoice attachment notice as requested)
     const htmlContent = `

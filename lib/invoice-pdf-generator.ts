@@ -124,7 +124,7 @@ export function buildInvoiceHtml({
 
   const billNo = booking.invoiceNumber || "INV20261102";
   const invoiceDateStr = formatInvoiceDate(booking.invoiceDate || booking.startDate || new Date());
-  const bookingNumber = booking.bookingNumber || "BK-202611-17-7525";
+  const bookingNumber = booking.bookingNumber || "BK202600001";
 
   const vehicleDisplay = booking.vehicleRegNumber || booking.vehicleCategory || "AP16FB5115";
   const dutyPeriodStr = `${formatInvoiceDate(booking.startDate)} · ${
@@ -313,7 +313,9 @@ export function buildInvoiceHtml({
     });
   }
 
-  const totalInvoiceAmount = items.reduce((sum, i) => sum + i.amount, 0);
+  const subtotalAmount = items.reduce((sum, i) => sum + i.amount, 0);
+  const discountAmount = Math.max(0, Number(booking.discount) || 0);
+  const totalInvoiceAmount = Math.max(0, subtotalAmount - discountAmount);
   const advancePaid = booking.customerAdvance || booking.receivedAmount || 0;
   const balancePayable = Math.max(0, totalInvoiceAmount - advancePaid);
   const amountInWords = numberToWordsINR(totalInvoiceAmount);
@@ -811,6 +813,20 @@ export function buildInvoiceHtml({
         <div class="words-val">${amountInWords}</div>
       </div>
       <div class="total-box">
+        ${
+          discountAmount > 0
+            ? `<div style="font-size: 11px; margin-bottom: 5px;">
+                <div style="display:flex; justify-content:space-between; color:#475569;">
+                  <span>Subtotal</span>
+                  <span style="font-family: monospace;">₹${subtotalAmount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                </div>
+                <div style="display:flex; justify-content:space-between; color:#e11d48; font-weight:600; margin-top:2px;">
+                  <span>Less: Discount</span>
+                  <span style="font-family: monospace;">&minus; ₹${discountAmount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                </div>
+              </div>`
+            : ""
+        }
         <div class="total-bar">
           <span class="total-lbl">TOTAL</span>
           <span class="total-amt">₹ ${totalInvoiceAmount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>

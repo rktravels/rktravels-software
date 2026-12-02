@@ -1523,6 +1523,11 @@ export default function DashboardPage() {
                         <div className="font-mono font-medium text-slate-900">
                           ₹{(b.grossAmount || 0).toLocaleString("en-IN")}
                         </div>
+                        {b.discount && b.discount > 0 ? (
+                          <div className="text-[10px] font-mono text-rose-600">
+                            Disc: − ₹{b.discount.toLocaleString("en-IN")}
+                          </div>
+                        ) : null}
                         {b.customerAdvance && b.customerAdvance > 0 ? (
                           <div className="text-[10px] font-mono text-emerald-600">
                             Adv: ₹{b.customerAdvance.toLocaleString("en-IN")}
@@ -1719,6 +1724,11 @@ export default function DashboardPage() {
                       <div className="font-mono font-medium text-slate-900">
                         ₹{(b.grossAmount || 0).toLocaleString("en-IN")}
                       </div>
+                      {b.discount && b.discount > 0 ? (
+                        <div className="text-[9px] font-mono text-rose-600">
+                          Disc: − ₹{b.discount.toLocaleString("en-IN")}
+                        </div>
+                      ) : null}
                       {b.customerAdvance && b.customerAdvance > 0 ? (
                         <div className="text-[9px] font-mono text-emerald-600">
                           Adv: ₹{b.customerAdvance.toLocaleString("en-IN")}
@@ -1906,11 +1916,19 @@ export default function DashboardPage() {
                   </span>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2 text-[11px] text-slate-600 pt-2 border-t border-slate-200">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] text-slate-600 pt-2 border-t border-slate-200">
                   <div>
                     <span>Base Fare: </span>
                     <span className="font-mono font-medium">
                       ₹{(selectedBookingForDetail.baseFare || 0).toLocaleString("en-IN")}
+                    </span>
+                  </div>
+                  <div>
+                    <span>Discount: </span>
+                    <span className="font-mono font-medium text-rose-600">
+                      {selectedBookingForDetail.discount && selectedBookingForDetail.discount > 0
+                        ? `− ₹${selectedBookingForDetail.discount.toLocaleString("en-IN")}`
+                        : "₹0"}
                     </span>
                   </div>
                   <div>
