@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useRef, useEffect, useMemo } from "react";
+import { useState, useRef, useEffect, useMemo, useCallback } from "react";
+import { createPortal } from "react-dom";
 import {
   Calendar as CalendarIcon,
   ChevronLeft,
@@ -56,9 +57,12 @@ export function CustomDatePicker({
 }: CustomDatePickerProps) {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
-  const [popoverAlign, setPopoverAlign] = useState<"left" | "right">(
-    align === "right" ? "right" : "left"
-  );
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [menuCoords, setMenuCoords] = useState<{
+    left: number;
+    top?: number;
+    bottom?: number;
+  } | null>(null);
 
   // Initialize calendar view year and month based on value or today
   const initialDate = useMemo(() => {
@@ -96,46 +100,65 @@ export function CustomDatePicker({
     }
   }, [value]);
 
-  // Click outside listener
+  // Click outside listener (ignore clicks inside trigger or portal menu)
   useEffect(() => {
+    if (!isOpen) return;
     function handleClickOutside(event: MouseEvent) {
+      const target = event.target as Node;
       if (
-        containerRef.current &&
-        !containerRef.current.contains(event.target as Node)
+        !containerRef.current?.contains(target) &&
+        !menuRef.current?.contains(target)
       ) {
         setIsOpen(false);
       }
     }
-    if (isOpen) {
-      document.addEventListener("mousedown", handleClickOutside);
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setIsOpen(false);
     }
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
     };
   }, [isOpen]);
 
-  // Adjust alignment dynamically to stay within screen/drawer bounds
+  const updateMenuPosition = useCallback(() => {
+    if (!containerRef.current) return;
+    const rect = containerRef.current.getBoundingClientRect();
+    const margin = 8;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const popoverWidth = Math.min(288, vw - margin * 2);
+
+    let preferredLeft = align === "right" ? rect.right - popoverWidth : rect.left;
+    if (align === "auto" && rect.left + popoverWidth > vw - margin) {
+      preferredLeft = rect.right - popoverWidth;
+    }
+    const left = Math.min(Math.max(margin, preferredLeft), vw - popoverWidth - margin);
+
+    const spaceBelow = vh - rect.bottom - margin;
+    const spaceAbove = rect.top - margin;
+    const openUpward = spaceBelow < 320 && spaceAbove > spaceBelow;
+
+    if (openUpward) {
+      setMenuCoords({ left, bottom: vh - rect.top + 4 });
+    } else {
+      setMenuCoords({ left, top: rect.bottom + 4 });
+    }
+  }, [align]);
+
   useEffect(() => {
-    if (align === "right") {
-      setPopoverAlign("right");
-      return;
-    }
-    if (align === "left") {
-      setPopoverAlign("left");
-      return;
-    }
-    if (isOpen && containerRef.current) {
-      const rect = containerRef.current.getBoundingClientRect();
-      const popoverWidth = 295;
-      const parentDrawer = containerRef.current.closest(".max-w-3xl, [role='dialog'], .overflow-y-auto");
-      const boundRight = parentDrawer ? parentDrawer.getBoundingClientRect().right : window.innerWidth;
-      if (rect.left + popoverWidth > boundRight - 15) {
-        setPopoverAlign("right");
-      } else {
-        setPopoverAlign("left");
-      }
-    }
-  }, [isOpen, align]);
+    if (!isOpen) return;
+    updateMenuPosition();
+    const handleReposition = () => updateMenuPosition();
+    window.addEventListener("scroll", handleReposition, true);
+    window.addEventListener("resize", handleReposition);
+    return () => {
+      window.removeEventListener("scroll", handleReposition, true);
+      window.removeEventListener("resize", handleReposition);
+    };
+  }, [isOpen, updateMenuPosition]);
 
   // Generate calendar days for current viewMonth and viewYear
   const calendarDays = useMemo(() => {
@@ -313,13 +336,23 @@ export function CustomDatePicker({
         )}
       </button>
 
-      {/* Popover Calendar Card (z-[9999] guarantees top-level placement) */}
-      {isOpen && (
-        <div
-          className={`absolute ${
-            popoverAlign === "right" ? "right-0" : "left-0"
-          } top-[calc(100%+4px)] z-[9999] w-72 bg-white border border-slate-200 rounded-[8px] shadow-2xl p-3 animate-in fade-in-50 zoom-in-95 duration-100`}
-        >
+      {/* Popover Calendar Card (Portaled on top of everything) */}
+      {typeof document !== "undefined" &&
+        isOpen &&
+        menuCoords &&
+        createPortal(
+          <div
+            ref={menuRef}
+            style={{
+              position: "fixed",
+              left: `${menuCoords.left}px`,
+              ...(menuCoords.top !== undefined
+                ? { top: `${menuCoords.top}px` }
+                : { bottom: `${menuCoords.bottom}px` }),
+              zIndex: 999999,
+            }}
+            className="w-72 max-w-[calc(100vw-16px)] bg-white border border-slate-200 rounded-[8px] shadow-2xl p-3 text-xs font-normal"
+          >
           {/* Header: Month & Year Dropdown navigation */}
           <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-100 gap-1.5">
             <button
@@ -438,8 +471,9 @@ export function CustomDatePicker({
               </button>
             )}
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
     </div>
   );
 }

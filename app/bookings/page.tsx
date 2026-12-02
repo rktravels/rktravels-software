@@ -2663,7 +2663,7 @@ export default function BookingsPage() {
   }, [bookings, searchQuery, statusFilter, paymentFilter, clientTypeFilter, dateFilter]);
 
   return (
-    <div className="space-y-4 max-w-[1400px] mx-auto pb-16 font-sans">
+    <div className="space-y-4 max-w-[1400px] w-full min-w-0 mx-auto pb-16 font-sans">
       {/* Breadcrumb Navigation */}
       <nav className="flex items-center gap-1.5 text-xs text-slate-500 font-normal">
         <Link href="/" className="hover:text-slate-800 transition">
@@ -2695,7 +2695,7 @@ export default function BookingsPage() {
         </div>
 
         {/* Right Header Buttons */}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Link
             href="/credit"
             className="h-[34px] max-h-[34px] px-3 rounded-[6px] border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-normal transition flex items-center gap-1.5 shadow-2xs"
@@ -2742,9 +2742,9 @@ export default function BookingsPage() {
       )}
 
       {/* Filter and Search Bar */}
-      <div className="bg-white p-3 rounded-[6px] border border-slate-200/80 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-2.5">
-        <div className="relative flex-1 max-w-md">
-          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+      <div className="bg-white p-3 rounded-[6px] border border-slate-200/80 shadow-xs flex flex-col xl:flex-row xl:items-center gap-2.5 w-full min-w-0">
+        <div className="relative w-full xl:w-60 shrink-0 min-w-0">
+          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             placeholder="Search booking #, company, traveler, driver, vehicle..."
@@ -2754,11 +2754,12 @@ export default function BookingsPage() {
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 flex-1 min-w-0">
           {/* Date Filter */}
-          <div className="flex items-center gap-1.5 text-xs w-full sm:w-44">
+          <div className="flex items-center gap-1.5 text-xs min-w-0">
             <span className="text-[11px] text-slate-400 font-normal shrink-0">Date:</span>
             <SearchableSelect
+              className="flex-1 min-w-0"
               options={[
                 { value: "all", label: "All Dates" },
                 { value: "today", label: "Today", badge: "Today", badgeColor: "blue" },
@@ -2774,9 +2775,10 @@ export default function BookingsPage() {
           </div>
 
           {/* Client Type Filter (Company vs Individual Customer) */}
-          <div className="flex items-center gap-1.5 text-xs w-full sm:w-44">
+          <div className="flex items-center gap-1.5 text-xs min-w-0">
             <span className="text-[11px] text-slate-400 font-normal shrink-0">Client:</span>
             <SearchableSelect
+              className="flex-1 min-w-0"
               options={[
                 { value: "all", label: "All Client Types" },
                 { value: "Company", label: "Company", badge: "Corporate", badgeColor: "blue" },
@@ -2789,9 +2791,10 @@ export default function BookingsPage() {
           </div>
 
           {/* Status Filter */}
-          <div className="flex items-center gap-1.5 text-xs w-full sm:w-44">
+          <div className="flex items-center gap-1.5 text-xs min-w-0">
             <span className="text-[11px] text-slate-400 font-normal shrink-0">Status:</span>
             <SearchableSelect
+              className="flex-1 min-w-0"
               options={[
                 { value: "all", label: "All Trip Statuses" },
                 { value: "New", label: "New" },
@@ -2808,9 +2811,10 @@ export default function BookingsPage() {
           </div>
 
           {/* Payment Status Filter */}
-          <div className="flex items-center gap-1.5 text-xs w-full sm:w-40">
+          <div className="flex items-center gap-1.5 text-xs min-w-0">
             <span className="text-[11px] text-slate-400 font-normal shrink-0">Payment:</span>
             <SearchableSelect
+              className="flex-1 min-w-0"
               options={[
                 { value: "all", label: "All Payments" },
                 { value: "Unpaid", label: "Unpaid", badge: "Unpaid", badgeColor: "red" },
@@ -4189,12 +4193,13 @@ export default function BookingsPage() {
 
                 {/* Searchable Input to Add Cities */}
                 <div className="relative">
-                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
                     placeholder="Search city to add (e.g. Hyderabad, Warangal, Vijayawada)..."
                     value={citySearchQuery}
                     onFocus={() => setShowCityDropdown(true)}
+                    onBlur={() => setTimeout(() => setShowCityDropdown(false), 180)}
                     onChange={(e) => {
                       setCitySearchQuery(e.target.value);
                       setShowCityDropdown(true);
@@ -4204,7 +4209,7 @@ export default function BookingsPage() {
 
                   {/* Dropdown Options */}
                   {showCityDropdown && (
-                    <div className="absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-[6px] shadow-lg max-h-48 overflow-y-auto z-50">
+                    <div className="absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-[6px] shadow-lg max-h-48 overflow-y-auto z-[9999]">
                       {ALL_CITIES_LIST.filter(
                         (c) =>
                           c.toLowerCase().includes(citySearchQuery.toLowerCase()) &&

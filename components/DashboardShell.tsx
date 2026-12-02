@@ -42,12 +42,12 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       />
 
       {/* Main layout container (offset for desktop sidebar) */}
-      <div className="lg:pl-64 flex flex-col min-h-screen transition-all">
+      <div className="lg:pl-64 flex flex-col min-h-screen min-w-0 w-full transition-all">
         {/* Top Header bar */}
         <Header onOpenMobile={() => setMobileOpen(true)} />
 
         {/* Page Content with compact padding */}
-        <main className="flex-1 p-2.5 sm:p-3.5 md:p-4">
+        <main className="flex-1 min-w-0 overflow-x-hidden p-2.5 sm:p-3.5 md:p-4">
           <AuthGuard>{children}</AuthGuard>
         </main>
       </div>

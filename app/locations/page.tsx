@@ -1154,9 +1154,10 @@ export default function LocationsPage() {
             </div>
 
             {/* States Dropdown Filter */}
-            <div className="flex items-center gap-1.5 w-44">
+            <div className="flex items-center gap-1.5 w-44 min-w-0">
               <span className="text-[11px] text-slate-400 shrink-0">State:</span>
               <SearchableSelect
+                className="flex-1 min-w-0"
                 options={[
                   { value: "ALL", label: `All States (${totalStatesCount})` },
                   ...distinctStates.map((st) => ({ value: st, label: st })),
