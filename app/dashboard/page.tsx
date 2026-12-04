@@ -145,6 +145,14 @@ export interface DashboardBooking {
     | "Cancelled"
     | string;
   paymentStatus?: "Paid" | "Partial" | "Unpaid" | string;
+  whatsappSent?: {
+    confirmed?: boolean;
+    confirmedAt?: string;
+    driver?: boolean;
+    driverAt?: string;
+    invoice?: boolean;
+    invoiceAt?: string;
+  };
   createdAt?: any;
 }
 
@@ -2156,6 +2164,20 @@ export default function DashboardPage() {
           setSelectedBookingForInvoice(null);
         }}
         booking={selectedBookingForInvoice}
+        onWhatsAppInvoiceSent={(bookingId: string) => {
+          setSelectedBookingForInvoice((prev) =>
+            prev && prev.id === bookingId
+              ? {
+                  ...prev,
+                  whatsappSent: {
+                    ...(prev.whatsappSent || {}),
+                    invoice: true,
+                    invoiceAt: new Date().toISOString(),
+                  },
+                }
+              : prev
+          );
+        }}
         entityData={
           entities.find(
             (e) =>

@@ -22,6 +22,8 @@ import {
 } from "@/lib/invoice-utils";
 import { useAuth } from "@/context/AuthContext";
 import { IosSpinner } from "@/components/IosSpinner";
+import { doc, updateDoc } from "firebase/firestore";
+import { db } from "@/lib/firebase";
 
 function WhatsAppIcon({ className = "w-3.5 h-3.5" }: { className?: string }) {
   return (
@@ -109,6 +111,16 @@ export interface InvoiceBookingData {
   isClosed?: boolean;
   closedAt?: any;
   closedBy?: string;
+
+  // WhatsApp dispatch tracking
+  whatsappSent?: {
+    confirmed?: boolean;
+    confirmedAt?: string;
+    driver?: boolean;
+    driverAt?: string;
+    invoice?: boolean;
+    invoiceAt?: string;
+  };
 }
 
 interface TaxInvoiceModalProps {
@@ -120,6 +132,7 @@ interface TaxInvoiceModalProps {
   onGenerateInvoice?: (bookingId: string) => Promise<string | void>;
   isGenerating?: boolean;
   onInvoicePdfUploaded?: (bookingId: string, url: string) => void;
+  onWhatsAppInvoiceSent?: (bookingId: string) => void;
   onCloseBooking?: (bookingId: string) => Promise<void>;
   isClosingBooking?: boolean;
 }
@@ -133,6 +146,7 @@ export function TaxInvoiceModal({
   onGenerateInvoice,
   isGenerating = false,
   onInvoicePdfUploaded,
+  onWhatsAppInvoiceSent,
   onCloseBooking,
   isClosingBooking = false,
 }: TaxInvoiceModalProps) {
@@ -530,6 +544,17 @@ export function TaxInvoiceModal({
       }
 
       if (data.success) {
+        if (booking.id) {
+          try {
+            await updateDoc(doc(db, "bookings", booking.id), {
+              "whatsappSent.invoice": true,
+              "whatsappSent.invoiceAt": new Date().toISOString(),
+            });
+          } catch (trackErr) {
+            console.warn("Notice updating whatsappSent.invoice:", trackErr);
+          }
+          onWhatsAppInvoiceSent?.(booking.id);
+        }
         setWhatsAppFeedback({
           type: "success",
           message: `Invoice PDF uploaded to ImageKit and WhatsApp notification sent to ${data.targetPhone || targetPhone}!`,
@@ -1278,6 +1303,13 @@ export function TaxInvoiceModal({
                     Generates invoice PDF, uploads to ImageKit storage, and delivers template with View Invoice button.
                   </p>
                 </div>
+
+                {booking.whatsappSent?.invoice && !whatsAppFeedback && (
+                  <div className="p-2 rounded bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] flex items-center gap-1.5">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                    <span>Invoice WhatsApp message was already sent for this booking. Click Send to resend manually.</span>
+                  </div>
+                )}
 
                 {whatsAppFeedback && (
                   <div

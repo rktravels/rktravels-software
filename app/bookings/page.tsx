@@ -59,6 +59,7 @@ import {
   updateDoc,
   where,
   getDocs,
+  getDoc,
   type Timestamp,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
@@ -227,6 +228,16 @@ export interface BookingRecord {
   closedAt?: any;
   closedBy?: string;
 
+  // WhatsApp dispatch tracking (prevents duplicate automatic sends)
+  whatsappSent?: {
+    confirmed?: boolean;
+    confirmedAt?: string;
+    driver?: boolean;
+    driverAt?: string;
+    invoice?: boolean;
+    invoiceAt?: string;
+  };
+
   createdAt?: any;
   updatedAt?: any;
 }
@@ -321,6 +332,48 @@ export default function BookingsPage() {
     message: string;
     waMeUrl?: string;
   } | null>(null);
+  const inFlightWhatsAppRef = useRef<Set<string>>(new Set());
+
+  const markWhatsAppSent = async (
+    bookingId: string,
+    msgType: "confirmed" | "driver" | "invoice",
+    persistToFirestore = true
+  ) => {
+    if (!bookingId) return;
+    const sentAt = new Date().toISOString();
+    const sentAtKey =
+      msgType === "confirmed"
+        ? "confirmedAt"
+        : msgType === "driver"
+        ? "driverAt"
+        : "invoiceAt";
+
+    if (persistToFirestore) {
+      try {
+        await updateDoc(doc(db, "bookings", bookingId), {
+          [`whatsappSent.${msgType}`]: true,
+          [`whatsappSent.${sentAtKey}`]: sentAt,
+        });
+      } catch (err) {
+        console.warn(`Notice updating whatsappSent.${msgType}:`, err);
+      }
+    }
+
+    const patchBooking = (b: BookingRecord): BookingRecord => ({
+      ...b,
+      whatsappSent: {
+        ...(b.whatsappSent || {}),
+        [msgType]: true,
+        [sentAtKey]: sentAt,
+      },
+    });
+
+    setBookings((prev) => prev.map((b) => (b.id === bookingId ? patchBooking(b) : b)));
+    setViewingBooking((prev) => (prev && prev.id === bookingId ? patchBooking(prev) : prev));
+    setWhatsAppModalBooking((prev) => (prev && prev.id === bookingId ? patchBooking(prev) : prev));
+    setInvoiceBooking((prev) => (prev && prev.id === bookingId ? patchBooking(prev) : prev));
+    setTripSheetBooking((prev) => (prev && prev.id === bookingId ? patchBooking(prev) : prev));
+  };
 
   // =========================================================================
   // TAB 1: DETAILS STATE
@@ -1824,33 +1877,60 @@ export default function BookingsPage() {
         await updateDoc(doc(db, "bookings", editingBookingId), cleanedUpdatePayload);
 
         const updatedBookingItem = {
+          ...(existingBooking || {}),
           id: editingBookingId,
           ...cleanedUpdatePayload,
         } as BookingRecord;
 
-        // Auto-dispatch WhatsApp Driver & Vehicle Assigned notification ONLY if BOTH driver AND vehicle are assigned
+        // Auto-dispatch WhatsApp Driver & Vehicle Assigned notification ONLY once per booking
+        // when BOTH driver AND vehicle are assigned and booking is not already closed/completed
         const hasBothDriverAndVehicle = Boolean(
           (selectedDriverName || selectedDriverId) &&
           (selectedVehicleReg || selectedVehicleName || selectedVehicleId)
         );
-        if (finalTravelerMobile && hasBothDriverAndVehicle) {
-          fetch("/api/whatsapp/send-driver-assigned", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              booking: serializeBookingForApi(updatedBookingItem),
-              recipientPhone: finalTravelerMobile,
-              companyName: selectedEntityName || "RK Travels",
-            }),
-          })
-            .then(async (res) => {
-              const text = await res.text();
-              try {
-                const d = JSON.parse(text);
-                if (d.success) console.log("Driver & Vehicle WhatsApp auto-dispatched");
-              } catch {}
-            })
-            .catch(console.error);
+        const driverKey = `${editingBookingId}:driver`;
+        const isFinishedTrip = Boolean(
+          existingBooking?.isClosed ||
+            bookingStatus === "Trip Completed" ||
+            bookingStatus === "Invoice Generated" ||
+            bookingStatus === "Invoice Sent"
+        );
+        const alreadySentDriver = Boolean(
+          existingBooking?.whatsappSent?.driver ||
+            inFlightWhatsAppRef.current.has(driverKey)
+        );
+
+        if (finalTravelerMobile && hasBothDriverAndVehicle && !alreadySentDriver && !isFinishedTrip) {
+          inFlightWhatsAppRef.current.add(driverKey);
+          (async () => {
+            try {
+              // Double-check latest Firestore state to prevent cross-tab duplicate sends
+              const latestSnap = await getDoc(doc(db, "bookings", editingBookingId));
+              if (latestSnap.exists() && latestSnap.data()?.whatsappSent?.driver) {
+                await markWhatsAppSent(editingBookingId, "driver", false);
+                return;
+              }
+              const res = await fetch("/api/whatsapp/send-driver-assigned", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  booking: serializeBookingForApi(updatedBookingItem),
+                  recipientPhone: finalTravelerMobile,
+                  companyName: selectedEntityName || "RK Travels",
+                }),
+              });
+              const resText = await res.text();
+              const d = JSON.parse(resText);
+              if (d.success) {
+                await markWhatsAppSent(editingBookingId, "driver");
+                console.log("Driver & Vehicle WhatsApp auto-dispatched (once)");
+              }
+            } catch (err) {
+              console.error(err);
+            } finally {
+              inFlightWhatsAppRef.current.delete(driverKey);
+            }
+          })();
         }
 
         setFeedback({
@@ -1988,8 +2068,10 @@ export default function BookingsPage() {
         ...cleanedBookingPayload,
       } as BookingRecord;
 
-      // 1. Auto-dispatch WhatsApp Booking Confirmed notification on save
-      if (finalTravelerMobile) {
+      // 1. Auto-dispatch WhatsApp Booking Confirmed notification once on creation
+      const confirmKey = `${docRef.id}:confirmed`;
+      if (finalTravelerMobile && !inFlightWhatsAppRef.current.has(confirmKey)) {
+        inFlightWhatsAppRef.current.add(confirmKey);
         fetch("/api/whatsapp/send-booking-confirmation", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -2000,13 +2082,19 @@ export default function BookingsPage() {
           }),
         })
           .then(async (res) => {
-            const text = await res.text();
+            const resText = await res.text();
             try {
-              const d = JSON.parse(text);
-              if (d.success) console.log("Booking Confirmed WhatsApp auto-dispatched");
+              const d = JSON.parse(resText);
+              if (d.success) {
+                await markWhatsAppSent(docRef.id, "confirmed");
+                console.log("Booking Confirmed WhatsApp auto-dispatched");
+              }
             } catch {}
           })
-          .catch(console.error);
+          .catch(console.error)
+          .finally(() => {
+            inFlightWhatsAppRef.current.delete(confirmKey);
+          });
       }
 
       setFeedback({
@@ -2155,9 +2243,25 @@ export default function BookingsPage() {
         comp?.mobileNumber ||
         "";
 
-      // 3. Dispatch official WhatsApp invoice notification with signature attached
+      // 3. Dispatch official WhatsApp invoice notification with signature attached (only once automatically)
       let imageKitUrl = "";
-      if (invoicePhone) {
+      let invoiceWhatsAppSentNow = false;
+      const invoiceKey = `${bookingItem.id}:invoice`;
+      let alreadySentInvoice = Boolean(
+        bookingItem.whatsappSent?.invoice ||
+          inFlightWhatsAppRef.current.has(invoiceKey)
+      );
+      if (!alreadySentInvoice) {
+        try {
+          const latestSnap = await getDoc(doc(db, "bookings", bookingItem.id));
+          if (latestSnap.exists() && latestSnap.data()?.whatsappSent?.invoice) {
+            alreadySentInvoice = true;
+          }
+        } catch {}
+      }
+
+      if (invoicePhone && !alreadySentInvoice) {
+        inFlightWhatsAppRef.current.add(invoiceKey);
         try {
           const res = await fetch("/api/whatsapp/send-invoice", {
             method: "POST",
@@ -2170,18 +2274,23 @@ export default function BookingsPage() {
               includeSignature: true,
             }),
           });
-          const text = await res.text();
+          const resText = await res.text();
           let data: any = {};
           try {
-            data = JSON.parse(text);
+            data = JSON.parse(resText);
           } catch {
-            data = { success: false, error: text.slice(0, 150) };
+            data = { success: false, error: resText.slice(0, 150) };
           }
           if (data.imageKitUrl) {
             imageKitUrl = data.imageKitUrl;
           }
+          if (data.success) {
+            invoiceWhatsAppSentNow = true;
+          }
         } catch (dispatchErr) {
           console.warn("WhatsApp invoice dispatch during closure warning:", dispatchErr);
+        } finally {
+          inFlightWhatsAppRef.current.delete(invoiceKey);
         }
       }
 
@@ -2195,6 +2304,16 @@ export default function BookingsPage() {
         bookingStatus: "Trip Completed",
         updatedAt: serverTimestamp(),
       };
+      if (invoiceWhatsAppSentNow) {
+        const sentAt = new Date().toISOString();
+        updatePayload["whatsappSent.invoice"] = true;
+        updatePayload["whatsappSent.invoiceAt"] = sentAt;
+        closedRecord.whatsappSent = {
+          ...(bookingItem.whatsappSent || {}),
+          invoice: true,
+          invoiceAt: sentAt,
+        };
+      }
       if (imageKitUrl) {
         updatePayload.invoicePdfUrl = imageKitUrl;
         closedRecord.invoicePdfUrl = imageKitUrl;
@@ -2248,42 +2367,59 @@ export default function BookingsPage() {
         );
       }
 
-      // Auto-dispatch WhatsApp Booking Confirmed notification
+      // Auto-dispatch WhatsApp Booking Confirmed notification ONLY if not already sent
       if (newStatus === "Confirmed") {
         const targetBooking =
           bookings.find((b) => b.id === bookingId) || viewingBooking;
-        if (targetBooking) {
+        const confirmKey = `${bookingId}:confirmed`;
+        const alreadySentConfirmed = Boolean(
+          targetBooking?.whatsappSent?.confirmed ||
+            inFlightWhatsAppRef.current.has(confirmKey)
+        );
+        if (targetBooking && !alreadySentConfirmed) {
           const phone =
             targetBooking.travelerMobile ||
             (targetBooking as any).customerMobile ||
             (targetBooking as any).contactNumber;
           if (phone) {
-            fetch("/api/whatsapp/send-booking-confirmation", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                booking: serializeBookingForApi(targetBooking),
-                recipientPhone: phone,
-                companyName: targetBooking.entityName || "RK Travels",
-              }),
-            })
-              .then(async (res) => {
-                const text = await res.text();
+            inFlightWhatsAppRef.current.add(confirmKey);
+            (async () => {
+              try {
+                const latestSnap = await getDoc(doc(db, "bookings", bookingId));
+                if (latestSnap.exists() && latestSnap.data()?.whatsappSent?.confirmed) {
+                  await markWhatsAppSent(bookingId, "confirmed", false);
+                  return;
+                }
+                const res = await fetch("/api/whatsapp/send-booking-confirmation", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    booking: serializeBookingForApi(targetBooking),
+                    recipientPhone: phone,
+                    companyName: targetBooking.entityName || "RK Travels",
+                  }),
+                });
+                const resText = await res.text();
                 let data: any = {};
                 try {
-                  data = JSON.parse(text);
+                  data = JSON.parse(resText);
                 } catch {
-                  data = { success: false, error: text.slice(0, 150) };
+                  data = { success: false, error: resText.slice(0, 150) };
                 }
                 if (data.success) {
+                  await markWhatsAppSent(bookingId, "confirmed");
                   setFeedback({
                     type: "success",
                     message: `Booking #${targetBooking.bookingNumber} confirmed & WhatsApp confirmation sent to ${data.targetPhone || phone}!`,
                   });
                   setTimeout(() => setFeedback(null), 3500);
                 }
-              })
-              .catch(console.error);
+              } catch (err) {
+                console.error(err);
+              } finally {
+                inFlightWhatsAppRef.current.delete(confirmKey);
+              }
+            })();
           }
         }
       }
@@ -2630,6 +2766,9 @@ export default function BookingsPage() {
       }
 
       if (data.success) {
+        if (whatsAppModalBooking.id) {
+          await markWhatsAppSent(whatsAppModalBooking.id, whatsAppModalType);
+        }
         setWhatsAppModalFeedback({
           type: "success",
           message: `WhatsApp message successfully dispatched to ${data.targetPhone || whatsAppModalPhone}!`,
@@ -5788,6 +5927,9 @@ export default function BookingsPage() {
           }
         }}
         isClosingBooking={isClosingBooking}
+        onWhatsAppInvoiceSent={(bookingId: string) => {
+          void markWhatsAppSent(bookingId, "invoice", false);
+        }}
         onInvoicePdfUploaded={async (bookingId: string, url: string) => {
           try {
             await updateDoc(doc(db, "bookings", bookingId), {
@@ -5812,6 +5954,9 @@ export default function BookingsPage() {
         isOpen={!!tripSheetBooking}
         onClose={() => setTripSheetBooking(null)}
         booking={tripSheetBooking}
+        onWhatsAppDriverSent={(bookingId: string) => {
+          void markWhatsAppSent(bookingId, "driver", false);
+        }}
         entityData={
           rawEntities.find(
             (e) =>
@@ -6020,13 +6165,18 @@ export default function BookingsPage() {
                       setWhatsAppModalType("invoice");
                       setWhatsAppModalFeedback(null);
                     }}
-                    className={`py-1.5 px-2 rounded-[5px] text-[11px] font-medium transition cursor-pointer text-center ${
+                    className={`py-1.5 px-2 rounded-[5px] text-[11px] font-medium transition cursor-pointer text-center flex items-center justify-center gap-1 ${
                       whatsAppModalType === "invoice"
                         ? "bg-white text-emerald-700 shadow-xs border border-slate-200 font-semibold"
                         : "text-slate-600 hover:text-slate-900"
                     }`}
                   >
-                    🧾 Trip Invoice
+                    <span>🧾 Trip Invoice</span>
+                    {whatsAppModalBooking.whatsappSent?.invoice && (
+                      <span className="px-1 py-0.2 rounded bg-emerald-100 text-emerald-700 text-[9px] font-semibold">
+                        Sent
+                      </span>
+                    )}
                   </button>
 
                   <button
@@ -6035,13 +6185,18 @@ export default function BookingsPage() {
                       setWhatsAppModalType("confirmed");
                       setWhatsAppModalFeedback(null);
                     }}
-                    className={`py-1.5 px-2 rounded-[5px] text-[11px] font-medium transition cursor-pointer text-center ${
+                    className={`py-1.5 px-2 rounded-[5px] text-[11px] font-medium transition cursor-pointer text-center flex items-center justify-center gap-1 ${
                       whatsAppModalType === "confirmed"
                         ? "bg-white text-emerald-700 shadow-xs border border-slate-200 font-semibold"
                         : "text-slate-600 hover:text-slate-900"
                     }`}
                   >
-                    🎉 Confirmed
+                    <span>🎉 Confirmed</span>
+                    {whatsAppModalBooking.whatsappSent?.confirmed && (
+                      <span className="px-1 py-0.2 rounded bg-emerald-100 text-emerald-700 text-[9px] font-semibold">
+                        Sent
+                      </span>
+                    )}
                   </button>
 
                   <button
@@ -6050,15 +6205,29 @@ export default function BookingsPage() {
                       setWhatsAppModalType("driver");
                       setWhatsAppModalFeedback(null);
                     }}
-                    className={`py-1.5 px-2 rounded-[5px] text-[11px] font-medium transition cursor-pointer text-center ${
+                    className={`py-1.5 px-2 rounded-[5px] text-[11px] font-medium transition cursor-pointer text-center flex items-center justify-center gap-1 ${
                       whatsAppModalType === "driver"
                         ? "bg-white text-emerald-700 shadow-xs border border-slate-200 font-semibold"
                         : "text-slate-600 hover:text-slate-900"
                     }`}
                   >
-                    🚖 Driver Assigned
+                    <span>🚖 Driver Assigned</span>
+                    {whatsAppModalBooking.whatsappSent?.driver && (
+                      <span className="px-1 py-0.2 rounded bg-emerald-100 text-emerald-700 text-[9px] font-semibold">
+                        Sent
+                      </span>
+                    )}
                   </button>
                 </div>
+
+                {whatsAppModalBooking.whatsappSent?.[whatsAppModalType] && !whatsAppModalFeedback && (
+                  <div className="mt-2 p-2 rounded-[6px] bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] flex items-center gap-1.5">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                    <span>
+                      This WhatsApp message was already sent for this booking. Click Send below only if you want to resend it.
+                    </span>
+                  </div>
+                )}
               </div>
 
               {/* Template Live Preview Box */}

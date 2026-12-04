@@ -6,7 +6,10 @@ import {
   X,
   Printer,
   FileSpreadsheet,
+  CheckCircle2,
 } from "lucide-react";
+import { doc, updateDoc } from "firebase/firestore";
+import { db } from "@/lib/firebase";
 import { IosSpinner } from "@/components/IosSpinner";
 import type { BookingRecord } from "@/app/bookings/page";
 
@@ -23,6 +26,7 @@ interface TripSheetModalProps {
   onClose: () => void;
   booking: BookingRecord | null;
   entityData?: any;
+  onWhatsAppDriverSent?: (bookingId: string) => void;
 }
 
 /**
@@ -99,6 +103,7 @@ export default function TripSheetModal({
   onClose,
   booking,
   entityData,
+  onWhatsAppDriverSent,
 }: TripSheetModalProps) {
   const [mounted, setMounted] = useState(false);
   const [generatedTimestamp, setGeneratedTimestamp] = useState("");
@@ -283,6 +288,17 @@ export default function TripSheetModal({
         };
       }
       if (data.success) {
+        if (booking?.id) {
+          try {
+            await updateDoc(doc(db, "bookings", booking.id), {
+              "whatsappSent.driver": true,
+              "whatsappSent.driverAt": new Date().toISOString(),
+            });
+          } catch (trackErr) {
+            console.warn("Notice updating whatsappSent.driver:", trackErr);
+          }
+          onWhatsAppDriverSent?.(booking.id);
+        }
         setWhatsAppFeedback({
           type: "success",
           message: `Driver & Vehicle assignment sent via WhatsApp to ${data.targetPhone || targetPhone}!`,
@@ -1068,6 +1084,13 @@ export default function TripSheetModal({
                     Sends the assigned vehicle &amp; driver contact details directly to the customer on WhatsApp.
                   </p>
                 </div>
+
+                {booking.whatsappSent?.driver && !whatsAppFeedback && (
+                  <div className="p-2 rounded bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] flex items-center gap-1.5">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                    <span>Driver &amp; Vehicle WhatsApp message was already sent for this booking. Click Send to resend manually.</span>
+                  </div>
+                )}
 
                 {whatsAppFeedback && (
                   <div
