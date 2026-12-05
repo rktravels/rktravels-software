@@ -1,5 +1,7 @@
 import puppeteer from "puppeteer-core";
+import { jsPDF } from "jspdf";
 import fs from "fs";
+import path from "path";
 
 export interface InvoicePdfParams {
   booking: any;
@@ -7,6 +9,14 @@ export interface InvoicePdfParams {
   companyData?: any;
   includeSignature?: boolean;
   qrImageUrl?: string;
+}
+
+interface ParticularItem {
+  num: number;
+  description: string;
+  qty: number;
+  rate: number;
+  amount: number;
 }
 
 function formatInvoiceDate(d?: any): string {
@@ -81,13 +91,13 @@ function numberToWordsINR(amount: number): string {
   return "INR " + result.trim() + " rupees only";
 }
 
-export function buildInvoiceHtml({
+function computeInvoiceData({
   booking,
   entityData = {},
   companyData = {},
   includeSignature,
   qrImageUrl: customQrImageUrl,
-}: InvoicePdfParams): string {
+}: InvoicePdfParams) {
   const shouldShowSignature = Boolean(
     includeSignature !== undefined ? includeSignature : booking?.isClosed
   );
@@ -210,13 +220,6 @@ export function buildInvoiceHtml({
     )}`;
 
   // Particulars items calculation
-  interface ParticularItem {
-    num: number;
-    description: string;
-    qty: number;
-    rate: number;
-    amount: number;
-  }
   const items: ParticularItem[] = [];
   let itemCounter = 1;
 
@@ -319,6 +322,75 @@ export function buildInvoiceHtml({
   const advancePaid = booking.customerAdvance || booking.receivedAmount || 0;
   const balancePayable = Math.max(0, totalInvoiceAmount - advancePaid);
   const amountInWords = numberToWordsINR(totalInvoiceAmount);
+
+  return {
+    shouldShowSignature,
+    supplierName,
+    supplierAddress,
+    supplierEmail,
+    supplierPhone,
+    billToName,
+    billToAddress,
+    travelerName,
+    travelerMobile,
+    billNo,
+    invoiceDateStr,
+    bookingNumber,
+    vehicleDisplay,
+    dutyPeriodStr,
+    startKm,
+    totalKm,
+    endKm,
+    totalHours,
+    totalDays,
+    travelledPoints,
+    defaultBank,
+    effectiveUpiId,
+    qrImageUrl,
+    items,
+    subtotalAmount,
+    discountAmount,
+    totalInvoiceAmount,
+    advancePaid,
+    balancePayable,
+    amountInWords,
+  };
+}
+
+export function buildInvoiceHtml(params: InvoicePdfParams): string {
+  const { entityData = {} } = params;
+  const {
+    shouldShowSignature,
+    supplierName,
+    supplierAddress,
+    supplierEmail,
+    supplierPhone,
+    billToName,
+    billToAddress,
+    travelerName,
+    travelerMobile,
+    billNo,
+    invoiceDateStr,
+    bookingNumber,
+    vehicleDisplay,
+    dutyPeriodStr,
+    startKm,
+    totalKm,
+    endKm,
+    totalHours,
+    totalDays,
+    travelledPoints,
+    defaultBank,
+    effectiveUpiId,
+    qrImageUrl,
+    items,
+    subtotalAmount,
+    discountAmount,
+    totalInvoiceAmount,
+    advancePaid,
+    balancePayable,
+    amountInWords,
+  } = computeInvoiceData(params);
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -923,8 +995,431 @@ async function resolveImageAsBase64(url?: string | null): Promise<string | null>
   return url;
 }
 
+function toPdfSafeText(input: string): string {
+  return (input || "")
+    .replace(/₹/g, "Rs. ")
+    .replace(/→/g, "->")
+    .replace(/·/g, "-")
+    .replace(/–/g, "-")
+    .replace(/−/g, "-")
+    .replace(/×/g, "x");
+}
+
+function formatInrNum(n: number): string {
+  return n.toLocaleString("en-IN", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+function tryEmbedImage(
+  doc: jsPDF,
+  dataUrl: string | null | undefined,
+  x: number,
+  y: number,
+  w: number,
+  h: number
+) {
+  if (!dataUrl || !dataUrl.startsWith("data:image/")) return;
+  try {
+    const match = dataUrl.match(/^data:image\/(png|jpe?g|webp);base64,/i);
+    if (!match) return;
+    const fmt = match[1].toUpperCase() === "JPG" ? "JPEG" : match[1].toUpperCase();
+    if (fmt === "WEBP") return; // jsPDF only natively supports PNG/JPEG
+    doc.addImage(dataUrl, fmt, x, y, w, h);
+  } catch (err) {
+    console.warn("Could not embed image in jsPDF fallback:", err);
+  }
+}
+
+function buildInvoicePdfWithJsPdf(params: InvoicePdfParams): Buffer {
+  const data = computeInvoiceData(params);
+  const doc = new jsPDF({ unit: "mm", format: "a4" });
+  const pageWidth = 210;
+  const margin = 14;
+  const contentWidth = pageWidth - margin * 2;
+  let y = 16;
+
+  // 1. Header
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(16);
+  doc.setTextColor(15, 23, 42);
+  doc.text(toPdfSafeText(data.supplierName).toUpperCase(), margin, y);
+
+  doc.setFontSize(16);
+  doc.setTextColor(241, 102, 35);
+  doc.text("INVOICE", pageWidth - margin, y, { align: "right" });
+
+  y += 5;
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8.5);
+  doc.setTextColor(71, 85, 105);
+  const addrLines = doc.splitTextToSize(toPdfSafeText(data.supplierAddress), 105);
+  doc.text(addrLines, margin, y);
+  const supplierContactY = y + addrLines.length * 4;
+  doc.text(
+    toPdfSafeText(`${data.supplierEmail} - ${data.supplierPhone}`),
+    margin,
+    supplierContactY
+  );
+
+  // Meta right
+  doc.setFontSize(9);
+  doc.setTextColor(100, 116, 139);
+  doc.text(`Bill No: `, pageWidth - margin - 38, y);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(15, 23, 42);
+  doc.text(data.billNo, pageWidth - margin, y, { align: "right" });
+
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(100, 116, 139);
+  doc.text(`Date: `, pageWidth - margin - 38, y + 4.5);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(15, 23, 42);
+  doc.text(data.invoiceDateStr, pageWidth - margin, y + 4.5, { align: "right" });
+
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(100, 116, 139);
+  doc.text(`Booking: `, pageWidth - margin - 38, y + 9);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(15, 23, 42);
+  doc.text(data.bookingNumber, pageWidth - margin, y + 9, { align: "right" });
+
+  y = Math.max(supplierContactY + 5, y + 14);
+  doc.setDrawColor(15, 23, 42);
+  doc.setLineWidth(0.7);
+  doc.line(margin, y, pageWidth - margin, y);
+  y += 5;
+
+  // 2. Side-by-side Bill To & Trip Details
+  const colGap = 4;
+  const colW = (contentWidth - colGap) / 2;
+  const boxHeight = 40;
+  doc.setDrawColor(203, 213, 225);
+  doc.setLineWidth(0.3);
+  doc.rect(margin, y, colW, boxHeight);
+  doc.rect(margin + colW + colGap, y, colW, boxHeight);
+
+  // Left: BILL TO
+  let ly = y + 5;
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(7.5);
+  doc.setTextColor(148, 163, 184);
+  doc.text("BILL TO", margin + 3, ly);
+  ly += 4.5;
+  doc.setFontSize(9.5);
+  doc.setTextColor(15, 23, 42);
+  doc.text(toPdfSafeText(data.billToName).toUpperCase(), margin + 3, ly);
+  ly += 4;
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8);
+  doc.setTextColor(71, 85, 105);
+  const billAddrLines = doc.splitTextToSize(toPdfSafeText(data.billToAddress), colW - 6).slice(0, 3);
+  doc.text(billAddrLines, margin + 3, ly);
+  doc.setFontSize(8);
+  doc.setTextColor(51, 65, 85);
+  doc.text(
+    toPdfSafeText(`Traveler: ${data.travelerName}${data.travelerMobile ? ` (${data.travelerMobile})` : ""}`),
+    margin + 3,
+    y + boxHeight - 4
+  );
+
+  // Right: TRIP DETAILS
+  const rx = margin + colW + colGap;
+  let ry = y + 5;
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(7.5);
+  doc.setTextColor(51, 65, 85);
+  doc.text("TRIP DETAILS", rx + 3, ry);
+  ry += 5;
+  doc.setFontSize(8.5);
+  doc.setTextColor(15, 23, 42);
+  doc.text(toPdfSafeText(`Vehicle: ${data.vehicleDisplay}`), rx + 3, ry);
+  ry += 4.5;
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8);
+  doc.text(toPdfSafeText(`Duty: ${data.dutyPeriodStr}`), rx + 3, ry);
+  ry += 6;
+  doc.setFont("helvetica", "bold");
+  doc.text(
+    `Total KM: ${data.totalKm}   |   Hours: ${data.totalHours}   |   Days: ${data.totalDays}`,
+    rx + 3,
+    ry
+  );
+  ry += 5;
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(100, 116, 139);
+  doc.text(`Odometer: ${data.startKm} - ${data.endKm}`, rx + 3, ry);
+
+  y += boxHeight + 4;
+
+  // 2b. Travelled Places
+  const travelledStr = toPdfSafeText(data.travelledPoints.join(" -> "));
+  const travelledLines = doc.splitTextToSize(travelledStr, contentWidth - 6);
+  const travelledBoxH = 8 + travelledLines.length * 4;
+  doc.setDrawColor(203, 213, 225);
+  doc.rect(margin, y, contentWidth, travelledBoxH);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(7.5);
+  doc.setTextColor(51, 65, 85);
+  doc.text("TRAVELLED PLACES", margin + 3, y + 4.5);
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8.5);
+  doc.setTextColor(15, 23, 42);
+  doc.text(travelledLines, margin + 3, y + 9);
+  y += travelledBoxH + 5;
+
+  // 3. Particulars Table
+  doc.setDrawColor(15, 23, 42);
+  doc.setLineWidth(0.5);
+  doc.line(margin, y, pageWidth - margin, y);
+  y += 5;
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(8);
+  doc.setTextColor(51, 65, 85);
+  doc.text("#", margin + 3, y);
+  doc.text("PARTICULARS", margin + 12, y);
+  doc.text("QTY", pageWidth - margin - 62, y, { align: "right" });
+  doc.text("RATE (Rs.)", pageWidth - margin - 32, y, { align: "right" });
+  doc.text("AMOUNT (Rs.)", pageWidth - margin - 2, y, { align: "right" });
+  y += 2.5;
+  doc.setDrawColor(203, 213, 225);
+  doc.setLineWidth(0.3);
+  doc.line(margin, y, pageWidth - margin, y);
+  y += 5;
+
+  for (const it of data.items) {
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8.5);
+    doc.setTextColor(15, 23, 42);
+    doc.text(String(it.num), margin + 3, y);
+    const descLines = doc.splitTextToSize(toPdfSafeText(it.description), 102);
+    doc.text(descLines, margin + 12, y);
+    doc.text(String(it.qty), pageWidth - margin - 62, y, { align: "right" });
+    doc.text(formatInrNum(it.rate), pageWidth - margin - 32, y, { align: "right" });
+    doc.setFont("helvetica", "bold");
+    doc.text(formatInrNum(it.amount), pageWidth - margin - 2, y, { align: "right" });
+    y += Math.max(6, descLines.length * 4 + 2);
+    doc.setDrawColor(241, 245, 249);
+    doc.line(margin, y - 2, pageWidth - margin, y - 2);
+  }
+
+  doc.setDrawColor(15, 23, 42);
+  doc.setLineWidth(0.5);
+  doc.line(margin, y, pageWidth - margin, y);
+  y += 6;
+
+  // 4. Amount in Words & Totals
+  const totalsStartY = y;
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(7.5);
+  doc.setTextColor(148, 163, 184);
+  doc.text("AMOUNT IN WORDS", margin, y);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(9);
+  doc.setTextColor(15, 23, 42);
+  const wordsLines = doc.splitTextToSize(toPdfSafeText(data.amountInWords), 95);
+  doc.text(wordsLines, margin, y + 4.5);
+
+  const txLeft = pageWidth - margin - 72;
+  const txRight = pageWidth - margin;
+  let ty = totalsStartY;
+
+  if (data.discountAmount > 0) {
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8.5);
+    doc.setTextColor(71, 85, 105);
+    doc.text("Subtotal", txLeft, ty);
+    doc.text(`Rs. ${formatInrNum(data.subtotalAmount)}`, txRight, ty, { align: "right" });
+    ty += 4.5;
+    doc.setTextColor(225, 29, 72);
+    doc.text("Less: Discount", txLeft, ty);
+    doc.text(`- Rs. ${formatInrNum(data.discountAmount)}`, txRight, ty, { align: "right" });
+    ty += 4.5;
+  }
+
+  doc.setDrawColor(15, 23, 42);
+  doc.setLineWidth(0.5);
+  doc.line(txLeft, ty - 2, txRight, ty - 2);
+  ty += 3;
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(10.5);
+  doc.setTextColor(15, 23, 42);
+  doc.text("TOTAL", txLeft, ty);
+  doc.text(`Rs. ${formatInrNum(data.totalInvoiceAmount)}`, txRight, ty, { align: "right" });
+  ty += 2.5;
+  doc.line(txLeft, ty, txRight, ty);
+  ty += 4.5;
+
+  if (data.advancePaid > 0) {
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8.5);
+    doc.setTextColor(5, 150, 105);
+    doc.text("Less: Advance Received", txLeft, ty);
+    doc.text(`- Rs. ${data.advancePaid.toLocaleString("en-IN")}`, txRight, ty, { align: "right" });
+    ty += 4.5;
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(241, 102, 35);
+    doc.text("Net Balance Payable", txLeft, ty);
+    doc.text(`Rs. ${data.balancePayable.toLocaleString("en-IN")}`, txRight, ty, { align: "right" });
+    ty += 4;
+  }
+
+  y = Math.max(totalsStartY + 18, ty + 6);
+
+  // 5. Bank Details & Signature
+  const bankH = 34;
+  doc.setDrawColor(203, 213, 225);
+  doc.setLineWidth(0.3);
+  doc.rect(margin, y, 120, bankH);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(7.5);
+  doc.setTextColor(148, 163, 184);
+  doc.text("BANK ACCOUNT DETAILS", margin + 3, y + 5);
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8);
+  doc.setTextColor(15, 23, 42);
+  doc.text(`Bank: ${data.defaultBank.bankName || "INDIAN BANK"}`, margin + 3, y + 10);
+  doc.text(`Name: ${data.defaultBank.accountHolderName || data.supplierName}`, margin + 3, y + 15);
+  doc.text(`A/C No: ${data.defaultBank.accountNumber || "6755529918"}`, margin + 3, y + 20);
+  doc.text(`IFSC: ${data.defaultBank.ifscCode || "IDIB000S142"}`, margin + 3, y + 25);
+  doc.setTextColor(241, 102, 35);
+  doc.text(`UPI: ${data.effectiveUpiId}`, margin + 3, y + 30);
+
+  tryEmbedImage(doc, data.qrImageUrl, margin + 94, y + 4, 22, 22);
+  doc.setFontSize(6.5);
+  doc.setTextColor(100, 116, 139);
+  doc.text("SCAN & PAY", margin + 105, y + 30, { align: "center" });
+
+  // Signature block on right
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(8.5);
+  doc.setTextColor(15, 23, 42);
+  doc.text(`For ${toPdfSafeText(data.supplierName)}`, pageWidth - margin, y + 5, {
+    align: "right",
+  });
+  if (data.shouldShowSignature) {
+    if (params.entityData?.signatureUrl) {
+      tryEmbedImage(doc, params.entityData.signatureUrl, pageWidth - margin - 35, y + 8, 35, 18);
+    } else {
+      doc.setDrawColor(29, 78, 216);
+      doc.setTextColor(29, 78, 216);
+      doc.circle(pageWidth - margin - 18, y + 17, 9);
+      doc.setFontSize(6);
+      doc.text("RK TRAVELS", pageWidth - margin - 18, y + 17.5, { align: "center" });
+    }
+  }
+  doc.setDrawColor(148, 163, 184);
+  doc.line(pageWidth - margin - 42, y + 29, pageWidth - margin, y + 29);
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(7.5);
+  doc.setTextColor(100, 116, 139);
+  doc.text("Authorised Signatory", pageWidth - margin, y + 33, { align: "right" });
+
+  y += bankH + 8;
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(7.5);
+  doc.setTextColor(100, 116, 139);
+  doc.text(
+    "NOTE : THIS IS A SYSTEM GENERATED REPORT AND DOES NOT REQUIRE ANY SIGNATURE.",
+    pageWidth / 2,
+    y,
+    { align: "center" }
+  );
+
+  return Buffer.from(doc.output("arraybuffer"));
+}
+
+function findInstalledBrowserPath(): string | null {
+  const envCandidates = [
+    process.env.PUPPETEER_EXECUTABLE_PATH,
+    process.env.CHROME_EXECUTABLE_PATH,
+    process.env.EDGE_EXECUTABLE_PATH,
+  ].filter((p): p is string => Boolean(p && p.trim()));
+
+  for (const p of envCandidates) {
+    if (fs.existsSync(p)) return p;
+  }
+
+  if (process.platform === "win32") {
+    const programFiles = process.env.PROGRAMFILES || "C:\\Program Files";
+    const programFilesX86 = process.env["PROGRAMFILES(X86)"] || "C:\\Program Files (x86)";
+    const localAppData = process.env.LOCALAPPDATA || "";
+
+    const winCandidates = [
+      path.join(programFiles, "Google", "Chrome", "Application", "chrome.exe"),
+      path.join(programFilesX86, "Google", "Chrome", "Application", "chrome.exe"),
+      localAppData ? path.join(localAppData, "Google", "Chrome", "Application", "chrome.exe") : "",
+      path.join(programFiles, "Microsoft", "Edge", "Application", "msedge.exe"),
+      path.join(programFilesX86, "Microsoft", "Edge", "Application", "msedge.exe"),
+      localAppData ? path.join(localAppData, "Microsoft", "Edge", "Application", "msedge.exe") : "",
+      path.join(programFiles, "BraveSoftware", "Brave-Browser", "Application", "brave.exe"),
+      localAppData ? path.join(localAppData, "BraveSoftware", "Brave-Browser", "Application", "brave.exe") : "",
+    ].filter(Boolean);
+
+    for (const candidate of winCandidates) {
+      if (fs.existsSync(candidate)) return candidate;
+    }
+  } else if (process.platform === "darwin") {
+    const macCandidates = [
+      "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+      "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+      "/Applications/Chromium.app/Contents/MacOS/Chromium",
+    ];
+    for (const candidate of macCandidates) {
+      if (fs.existsSync(candidate)) return candidate;
+    }
+  } else {
+    const linuxCandidates = [
+      "/usr/bin/google-chrome",
+      "/usr/bin/google-chrome-stable",
+      "/usr/bin/chromium",
+      "/usr/bin/chromium-browser",
+      "/snap/bin/chromium",
+      "/usr/bin/microsoft-edge",
+    ];
+    for (const candidate of linuxCandidates) {
+      if (fs.existsSync(candidate)) return candidate;
+    }
+  }
+
+  return null;
+}
+
+async function launchHeadlessBrowser() {
+  const launchArgs = [
+    "--no-sandbox",
+    "--disable-setuid-sandbox",
+    "--disable-dev-shm-usage",
+    "--disable-gpu",
+    "--font-render-hinting=none",
+  ];
+
+  const execPath = findInstalledBrowserPath();
+  if (execPath) {
+    return puppeteer.launch({
+      executablePath: execPath,
+      headless: true,
+      args: launchArgs,
+    });
+  }
+
+  // Try OS Chrome channel if installed in a custom Windows/macOS location
+  try {
+    return await puppeteer.launch({
+      channel: "chrome",
+      headless: true,
+      args: launchArgs,
+    });
+  } catch {
+    // No Puppeteer-compatible browser channel found; caller falls back to jsPDF
+  }
+
+  return null;
+}
+
 export async function generateInvoicePdf(params: InvoicePdfParams): Promise<Buffer> {
-  // Pre-resolve QR Code image as Base64 to guarantee 100% reliable rendering in headless Chrome
+  // Pre-resolve QR Code image as Base64 to guarantee 100% reliable rendering in headless Chrome / jsPDF
   const RK_TRAVELS_DEFAULT_QR =
     "https://ik.imagekit.io/rktravels/entities/bank-qr/rk-payment-qr_mFqjzn9_W.PNG";
 
@@ -961,27 +1456,25 @@ export async function generateInvoicePdf(params: InvoicePdfParams): Promise<Buff
     ...(base64Signature ? { signatureUrl: base64Signature } : {}),
   };
 
-  const html = buildInvoiceHtml({
+  const resolvedParams: InvoicePdfParams = {
     ...params,
     entityData: enrichedEntity,
     qrImageUrl: base64Qr || rawQrUrl,
-  });
+  };
 
-  const chromePath = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
-  const edgePath = "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe";
-  const execPath = fs.existsSync(chromePath) ? chromePath : edgePath;
+  const html = buildInvoiceHtml(resolvedParams);
 
-  const browser = await puppeteer.launch({
-    executablePath: execPath,
-    headless: true,
-    args: [
-      "--no-sandbox",
-      "--disable-setuid-sandbox",
-      "--disable-dev-shm-usage",
-      "--disable-gpu",
-      "--font-render-hinting=none",
-    ],
-  });
+  let browser: Awaited<ReturnType<typeof puppeteer.launch>> | null = null;
+  try {
+    browser = await launchHeadlessBrowser();
+  } catch (launchErr) {
+    console.warn("Puppeteer browser launch failed, falling back to jsPDF:", launchErr);
+    browser = null;
+  }
+
+  if (!browser) {
+    return buildInvoicePdfWithJsPdf(resolvedParams);
+  }
 
   try {
     const page = await browser.newPage();
