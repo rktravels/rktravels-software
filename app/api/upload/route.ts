@@ -60,6 +60,7 @@ export async function POST(req: NextRequest) {
       thumbnailUrl: data.thumbnailUrl || data.url,
       fileId: data.fileId,
       name: data.name,
+      mimeType: file.type || "",
     });
   } catch (err: unknown) {
     console.error("Upload route exception:", err);

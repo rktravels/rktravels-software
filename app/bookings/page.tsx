@@ -45,6 +45,8 @@ import {
   Coins,
   Mail,
   MessageSquare,
+  Upload,
+  ExternalLink,
 } from "lucide-react";
 import { IosSpinner } from "@/components/IosSpinner";
 import {
@@ -70,6 +72,7 @@ import { CustomDatePicker } from "@/components/CustomDatePicker";
 import { CustomTimePicker } from "@/components/CustomTimePicker";
 import { ALL_INDIA_STATES_DATA } from "@/lib/locations-data";
 import { TaxInvoiceModal } from "@/components/TaxInvoiceModal";
+import { Toast } from "@/components/Toast";
 import TripSheetModal from "@/components/TripSheetModal";
 import { generateNextInvoiceNumber, generateNextBookingNumber } from "@/lib/invoice-utils";
 import { useAuth } from "@/context/AuthContext";
@@ -139,6 +142,13 @@ export interface PassengerItem {
   mobile?: string;
 }
 
+export interface TollReceiptItem {
+  url: string;
+  name: string;
+  fileType: "pdf" | "image";
+  uploadedAt?: string;
+}
+
 export interface BookingRecord {
   id: string;
   bookingNumber: string;
@@ -186,6 +196,7 @@ export interface BookingRecord {
 
   // Tab 3: Charges (Pass-through + Advance + Discount)
   tolls: number;
+  tollReceipts?: TollReceiptItem[];
   parking: number;
   statePermit: number;
   meals: number;
@@ -481,6 +492,62 @@ export default function BookingsPage() {
   // TAB 3: CHARGES STATE (IMAGE REQUIREMENTS)
   // =========================================================================
   const [tolls, setTolls] = useState<string>("");
+  const [tollReceipts, setTollReceipts] = useState<TollReceiptItem[]>([]);
+  const [isUploadingToll, setIsUploadingToll] = useState(false);
+  const [tollUploadError, setTollUploadError] = useState<string | null>(null);
+
+  const handleUploadTollReceipts = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    setTollUploadError(null);
+    setIsUploadingToll(true);
+
+    try {
+      const uploadedItems: TollReceiptItem[] = [];
+      for (const file of Array.from(files)) {
+        const isPdf =
+          file.type === "application/pdf" ||
+          file.name.toLowerCase().endsWith(".pdf");
+        const isImage =
+          file.type.startsWith("image/") ||
+          /\.(png|jpe?g|webp|gif|bmp|heic)$/i.test(file.name);
+
+        if (!isPdf && !isImage) {
+          throw new Error(
+            `Unsupported file "${file.name}". Please upload PDF or Image files only.`
+          );
+        }
+
+        const fd = new FormData();
+        fd.append("file", file);
+        fd.append("folder", "/tolls/rktravels");
+
+        const res = await fetch("/api/upload", {
+          method: "POST",
+          body: fd,
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success || !data.url) {
+          throw new Error(data.error || `Failed to upload ${file.name}`);
+        }
+
+        uploadedItems.push({
+          url: data.url,
+          name: file.name || data.name || "Toll Receipt",
+          fileType: isPdf ? "pdf" : "image",
+          uploadedAt: new Date().toISOString(),
+        });
+      }
+
+      if (uploadedItems.length > 0) {
+        setTollReceipts((prev) => [...prev, ...uploadedItems]);
+      }
+    } catch (err: any) {
+      console.error("Toll receipt upload error:", err);
+      setTollUploadError(err.message || "Failed to upload toll receipt.");
+    } finally {
+      setIsUploadingToll(false);
+    }
+  };
   const [parking, setParking] = useState<string>("");
   const [statePermit, setStatePermit] = useState<string>("");
   const [meals, setMeals] = useState<string>("");
@@ -1555,6 +1622,8 @@ export default function BookingsPage() {
     setShowCityDropdown(false);
     setNotes("");
     setTolls("");
+    setTollReceipts([]);
+    setTollUploadError(null);
     setParking("");
     setStatePermit("");
     setMeals("");
@@ -1633,6 +1702,8 @@ export default function BookingsPage() {
     setShowCityDropdown(false);
     setNotes(booking.notes || "");
     setTolls(booking.tolls ? String(booking.tolls) : "");
+    setTollReceipts(Array.isArray(booking.tollReceipts) ? booking.tollReceipts : []);
+    setTollUploadError(null);
     setParking(booking.parking ? String(booking.parking) : "");
     setStatePermit(booking.statePermit ? String(booking.statePermit) : "");
     setMeals(booking.meals ? String(booking.meals) : "");
@@ -1836,6 +1907,7 @@ export default function BookingsPage() {
           notes: notes.trim(),
 
           tolls: Math.max(0, Number(tolls) || 0),
+          tollReceipts,
           parking: Math.max(0, Number(parking) || 0),
           statePermit: Math.max(0, Number(statePermit) || 0),
           meals: Math.max(0, Number(meals) || 0),
@@ -1996,6 +2068,7 @@ export default function BookingsPage() {
         notes: notes.trim(),
 
         tolls: Math.max(0, Number(tolls) || 0),
+        tollReceipts,
         parking: Math.max(0, Number(parking) || 0),
         statePermit: Math.max(0, Number(statePermit) || 0),
         meals: Math.max(0, Number(meals) || 0),
@@ -2174,7 +2247,7 @@ export default function BookingsPage() {
   // -------------------------------------------------------------------------
   // Close Booking - STRICTLY SUPER ADMIN ONLY
   // Attaches authorized signature & stamp to the invoice, finalizes status,
-  // generates & stores signed PDF on ImageKit, and delivers WhatsApp invoice.
+  // links the public client invoice page, and delivers WhatsApp invoice.
   // -------------------------------------------------------------------------
   const handleCloseBooking = async (bookingItem: BookingRecord) => {
     if (!isSuperAdmin) {
@@ -2188,7 +2261,7 @@ export default function BookingsPage() {
     }
 
     const confirmClose = window.confirm(
-      `Close Booking #${bookingItem.bookingNumber}?\n\nThis will:\n1. Attach authorized stamp & signature to the Tax Invoice.\n2. Finalize booking status to 'Trip Completed'.\n3. Generate & store official signed PDF on ImageKit.\n4. Deliver official Tax Invoice to customer via WhatsApp with View Invoice button.`
+      `Close Booking #${bookingItem.bookingNumber}?\n\nThis will:\n1. Attach authorized stamp & signature to the Tax Invoice.\n2. Finalize booking status to 'Trip Completed'.\n3. Enable the public client invoice & merged toll PDF page.\n4. Deliver official Tax Invoice to customer via WhatsApp with View Invoice button.`
     );
     if (!confirmClose) return;
 
@@ -2281,8 +2354,9 @@ export default function BookingsPage() {
           } catch {
             data = { success: false, error: resText.slice(0, 150) };
           }
-          if (data.imageKitUrl) {
-            imageKitUrl = data.imageKitUrl;
+          const resolvedUrl = data.clientInvoiceUrl || data.imageKitUrl;
+          if (resolvedUrl) {
+            imageKitUrl = resolvedUrl;
           }
           if (data.success) {
             invoiceWhatsAppSentNow = true;
@@ -2642,8 +2716,8 @@ export default function BookingsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           booking: serializeBookingForApi(emailBooking),
-          entityData: entity,
-          companyData: comp,
+          entityData: entity || {},
+          companyData: comp || {},
           recipientEmail: emailRecipient.trim(),
           emailSubject: emailSubject.trim(),
           emailMessage: emailCustomMessage.trim(),
@@ -2651,9 +2725,16 @@ export default function BookingsPage() {
         }),
       });
 
-      const data = await res.json();
+      const rawText = await res.text();
+      let data: { error?: string } = {};
+      try {
+        data = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        data = { error: rawText?.slice(0, 200) || `Server returned status ${res.status}` };
+      }
+
       if (!res.ok) {
-        throw new Error(data.error || "Failed to deliver invoice email.");
+        throw new Error(data.error || `Failed to deliver invoice email (${res.status}).`);
       }
 
       setFeedback({
@@ -2751,15 +2832,16 @@ export default function BookingsPage() {
         };
       }
 
-      if (data.imageKitUrl && whatsAppModalBooking.id) {
+      const resolvedInvoiceUrl = data.clientInvoiceUrl || data.imageKitUrl;
+      if (resolvedInvoiceUrl && whatsAppModalBooking.id) {
         await updateDoc(doc(db, "bookings", whatsAppModalBooking.id), {
-          invoicePdfUrl: data.imageKitUrl,
+          invoicePdfUrl: resolvedInvoiceUrl,
           updatedAt: serverTimestamp(),
         });
         setBookings((prev) =>
           prev.map((b) =>
             b.id === whatsAppModalBooking.id
-              ? { ...b, invoicePdfUrl: data.imageKitUrl }
+              ? { ...b, invoicePdfUrl: resolvedInvoiceUrl }
               : b
           )
         );
@@ -2930,23 +3012,8 @@ export default function BookingsPage() {
         </div>
       </div>
 
-      {/* Feedback Banner */}
-      {feedback && (
-        <div
-          className={`flex items-center gap-2 px-3 py-2 rounded-[6px] text-xs font-normal border ${
-            feedback.type === "success"
-              ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-              : "bg-rose-50 text-rose-800 border-rose-200"
-          }`}
-        >
-          {feedback.type === "success" ? (
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-          ) : (
-            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-          )}
-          <span>{feedback.message}</span>
-        </div>
-      )}
+      {/* Feedback Toast */}
+      <Toast feedback={feedback} onClose={() => setFeedback(null)} />
 
       {/* Filter and Search Bar */}
       <div className="bg-white p-3 rounded-[6px] border border-slate-200/80 shadow-xs flex flex-col xl:flex-row xl:items-center gap-2.5 w-full min-w-0">
@@ -4742,6 +4809,111 @@ export default function BookingsPage() {
                     />
                   </div>
                 </div>
+
+                {/* Toll Receipt / Fastag Upload (PDF or Image) */}
+                <div className="pt-3 border-t border-slate-100 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <span className="text-[10px] font-semibold text-slate-700 uppercase tracking-wider block">
+                        TOLL RECEIPT / FASTAG ATTACHMENT (PDF OR IMAGE)
+                      </span>
+                      <span className="text-[11px] text-slate-400 font-normal">
+                        Uploads to ImageKit and appears on the client invoice page &amp; merged PDF download.
+                      </span>
+                    </div>
+
+                    <label className="h-[34px] max-h-[34px] px-3 rounded-[6px] border border-[#f16623] bg-orange-50 hover:bg-orange-100 text-[#f16623] text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition shrink-0">
+                      {isUploadingToll ? (
+                        <>
+                          <IosSpinner className="w-3.5 h-3.5 animate-spin" />
+                          <span>Uploading...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Upload className="w-3.5 h-3.5" />
+                          <span>Upload Toll PDF / Image</span>
+                        </>
+                      )}
+                      <input
+                        type="file"
+                        accept=".pdf,image/*"
+                        multiple
+                        disabled={isUploadingToll}
+                        onChange={(e) => {
+                          const files = e.target.files;
+                          void handleUploadTollReceipts(files);
+                          e.target.value = "";
+                        }}
+                        className="hidden"
+                      />
+                    </label>
+                  </div>
+
+                  {tollUploadError && (
+                    <div className="p-2 rounded-[6px] bg-rose-50 border border-rose-200 text-rose-700 text-[11px] flex items-center gap-1.5">
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                      <span>{tollUploadError}</span>
+                    </div>
+                  )}
+
+                  {tollReceipts.length > 0 && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                      {tollReceipts.map((item, idx) => (
+                        <div
+                          key={`${item.url}-${idx}`}
+                          className="flex items-center justify-between gap-2 p-2 rounded-[6px] border border-slate-200 bg-slate-50/70"
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            {item.fileType === "image" ? (
+                              <img
+                                src={item.url}
+                                alt={item.name}
+                                className="w-8 h-8 rounded-[4px] object-cover border border-slate-200 shrink-0 bg-white"
+                              />
+                            ) : (
+                              <div className="w-8 h-8 rounded-[4px] bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center shrink-0">
+                                <FileText className="w-4 h-4" />
+                              </div>
+                            )}
+                            <div className="min-w-0">
+                              <div className="text-[11px] font-medium text-slate-800 truncate">
+                                {item.name}
+                              </div>
+                              <div className="text-[9px] text-slate-400 uppercase font-mono">
+                                {item.fileType}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-1 shrink-0">
+                            <a
+                              href={item.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="h-7 px-2 rounded-[4px] border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 text-[10px] inline-flex items-center gap-1 transition"
+                              title="View uploaded toll receipt"
+                            >
+                              <ExternalLink className="w-3 h-3" />
+                              <span>View</span>
+                            </a>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setTollReceipts((prev) =>
+                                  prev.filter((_, i) => i !== idx)
+                                )
+                              }
+                              className="w-7 h-7 rounded-[4px] border border-slate-200 bg-white hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 text-slate-400 inline-flex items-center justify-center transition cursor-pointer"
+                              title="Remove attachment"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
 
               {/* Card 2: Discount / Special Concession */}
@@ -5369,6 +5541,29 @@ export default function BookingsPage() {
                   </div>
                 ) : null}
               </div>
+
+              {viewingBooking.tollReceipts && viewingBooking.tollReceipts.length > 0 && (
+                <div className="pt-2 border-t border-slate-100 space-y-1.5">
+                  <span className="text-[10px] text-slate-400 uppercase font-medium block">
+                    UPLOADED TOLL RECEIPTS ({viewingBooking.tollReceipts.length})
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {viewingBooking.tollReceipts.map((tr, idx) => (
+                      <a
+                        key={`${tr.url}-${idx}`}
+                        href={tr.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-2 py-1 rounded-[4px] border border-slate-200 bg-slate-50 hover:bg-orange-50 hover:border-[#f16623]/40 text-[11px] text-slate-700 transition"
+                      >
+                        <FileText className="w-3 h-3 text-[#f16623]" />
+                        <span className="truncate max-w-[160px]">{tr.name}</span>
+                        <ExternalLink className="w-2.5 h-2.5 text-slate-400" />
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Fare & Billing Summary */}
@@ -6285,7 +6480,7 @@ export default function BookingsPage() {
                     <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-white text-emerald-700 rounded border border-emerald-300 text-[10px] font-semibold">
                       <span>🔗 View Invoice</span>
                       <span className="text-slate-400 font-normal">
-                        (ImageKit URL)
+                        (/clientinvoices link)
                       </span>
                     </div>
                   </>

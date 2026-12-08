@@ -6,10 +6,11 @@ import { AUTH_COOKIE_NAME } from "./lib/auth-session";
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // Static / Next.js internal paths / PWA assets are ignored
+  // Static / Next.js internal paths / PWA assets / public client invoices are ignored
   if (
     pathname.startsWith("/_next") ||
     pathname.startsWith("/api") ||
+    pathname.startsWith("/clientinvoices") ||
     pathname === "/favicon.ico" ||
     pathname === "/manifest.json" ||
     pathname === "/manifest.webmanifest" ||

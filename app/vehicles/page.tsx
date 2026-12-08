@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
+import { Toast } from "@/components/Toast";
 import {
   Car,
   Plus,
@@ -1195,23 +1196,8 @@ export default function VehiclesPage() {
         </div>
       </div>
 
-      {/* Global Feedback Banner */}
-      {feedback && (
-        <div
-          className={`flex items-center gap-2 px-3 py-2 rounded-[6px] text-xs font-normal border transition-all ${
-            feedback.type === "success"
-              ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-              : "bg-rose-50 text-rose-800 border-rose-200"
-          }`}
-        >
-          {feedback.type === "success" ? (
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-          ) : (
-            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-          )}
-          <span>{feedback.message}</span>
-        </div>
-      )}
+      {/* Global Feedback Toast */}
+      <Toast feedback={feedback} onClose={() => setFeedback(null)} />
 
       {/* Table Data Card */}
       <div className="bg-white rounded-[6px] border border-slate-200/80 shadow-xs overflow-hidden">

@@ -11,6 +11,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
 
   const isLoginPage = pathname === "/login";
+  const isPublicClientInvoice = pathname?.startsWith("/clientinvoices");
 
   // Block value changing on scroll/wheel when number inputs are focused
   useEffect(() => {
@@ -29,7 +30,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("wheel", handleWheel);
   }, []);
 
-  if (isLoginPage) {
+  if (isLoginPage || isPublicClientInvoice) {
     return <main className="min-h-screen bg-[#f8fafc]">{children}</main>;
   }
 

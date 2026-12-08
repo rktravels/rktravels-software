@@ -104,46 +104,49 @@ function computeInvoiceData({
   const supplierName =
     entityData?.legalName ||
     entityData?.entityName ||
+    entityData?.name ||
     booking.entityName ||
-    "RK TRAVELS";
+    "ARUNA CABS";
   const supplierAddress =
     entityData?.addressLine1 ||
     entityData?.address ||
-    "#39-15-50,MAIN ROAD,OPP MY HOME APARTMENT";
+    "# 29-13-56, NEAR INDIAN BANK,KALESWARAO ROAD,, SURYARAOPET, VIJAYAWADA - 520002";
   const supplierEmail =
-    entityData?.emailForPrint || entityData?.email || "rktravels.vja@gmail.com";
+    entityData?.emailForPrint || entityData?.email || "arunacabs9@gmail.com";
   const supplierPhone =
     entityData?.phoneForPrint ||
     entityData?.mobileNumber ||
     entityData?.phone ||
-    "9948228877";
+    "9542224422";
+  const supplierLogoUrl =
+    typeof entityData?.logoUrl === "string" ? entityData.logoUrl : "";
 
   const billToName =
     companyData?.legalName ||
     companyData?.name ||
     booking.customerName ||
-    "TESTIUNG COMPANY";
+    "HIMEROS PHARMA";
   const billToAddress =
     companyData?.address ||
     (companyData?.addressLine1
       ? `${companyData.addressLine1}, ${companyData.city || ""}, ${companyData.pinCode || ""}`
       : "FLAT NO.102,UMMED CASA BLANCA APPARTMENT,DEVI NAGAR MODE, METRO PILLAR 73,NEW SANGANER ROAD, JAIPUR, 302019");
 
-  const travelerName = booking.travelerName || booking.customerName || "rk travels";
-  const travelerMobile = booking.travelerMobile || companyData?.phone || companyData?.mobile || "9856985698";
+  const travelerName = booking.travelerName || booking.customerName || "Customer";
+  const travelerMobile = booking.travelerMobile || "";
 
-  const billNo = booking.invoiceNumber || "INV20261102";
+  const billNo = booking.invoiceNumber || booking.bookingNumber || "INV20261102";
   const invoiceDateStr = formatInvoiceDate(booking.invoiceDate || booking.startDate || new Date());
   const bookingNumber = booking.bookingNumber || "BK202600001";
 
-  const vehicleDisplay = booking.vehicleRegNumber || booking.vehicleCategory || "AP16FB5115";
+  const vehicleDisplay = booking.vehicleRegNumber || booking.vehicleCategory || "AP31TJ0203";
   const dutyPeriodStr = `${formatInvoiceDate(booking.startDate)} · ${
-    booking.startTime || "09:00"
-  } → ${booking.endTime || "09:30"}`;
+    booking.startTime || "08:00"
+  } → ${booking.endTime || "21:00"}`;
 
-  const startKm = booking.startingKm ?? 500;
-  const totalKm = booking.totalKm || (booking.endingKm ? Math.max(0, booking.endingKm - startKm) : 1000);
-  const endKm = booking.endingKm ?? (startKm + totalKm);
+  const startKm = booking.startingKm ?? 470977;
+  const totalKm = booking.totalKm || (booking.endingKm ? Math.max(0, Number(booking.endingKm) - Number(startKm)) : 159);
+  const endKm = booking.endingKm ?? (Number(startKm) + Number(totalKm));
   const totalHours = booking.totalHours || 13;
   const totalDays = booking.totalDays || 1;
 
@@ -163,17 +166,14 @@ function computeInvoiceData({
     const t = cleanLocationName(booking.toLocation);
     if (t && !travelledPoints.includes(t)) travelledPoints.push(t);
   }
-  if (travelledPoints.length === 0) {
-    travelledPoints.push("Adilabad", "Agatti Island", "Aizawl", "Adoni");
-  }
 
   const defaultBank =
     entityData?.bankAccounts?.find((b: any) => b.isDefault) ||
     entityData?.bankAccounts?.[0] || {
-      bankName: "INDIAN BANK",
+      bankName: "HDFC",
       accountHolderName: supplierName,
-      accountNumber: "6755529918",
-      ifscCode: "IDIB000S142",
+      accountNumber: "99992745274527",
+      ifscCode: "HDFC0000568",
     };
 
   const effectiveUpiId =
@@ -181,7 +181,9 @@ function computeInvoiceData({
     defaultBank?.upi ||
     entityData?.upiId ||
     entityData?.upi ||
-    "9948228877@upi";
+    (entityData?.phoneForPrint || entityData?.mobileNumber || supplierPhone
+      ? `${String(entityData?.phoneForPrint || entityData?.mobileNumber || supplierPhone).replace(/[^0-9]/g, "")}@upi`
+      : "9948228877@upi");
 
   const bankWithQr = entityData?.bankAccounts?.find(
     (b: any) => b?.qrCodeUrl || b?.paymentQrUrl || b?.qrUrl || b?.qrImage || b?.qr
@@ -219,11 +221,16 @@ function computeInvoiceData({
       `upi://pay?pa=${effectiveUpiId}&pn=${encodeURIComponent(supplierName)}&cu=INR`
     )}`;
 
+  const num = (v: unknown, fallback = 0): number => {
+    const parsed = Number(v);
+    return Number.isFinite(parsed) ? parsed : fallback;
+  };
+
   // Particulars items calculation
   const items: ParticularItem[] = [];
   let itemCounter = 1;
 
-  const baseFare = booking.baseFare || 2000;
+  const baseFare = num(booking.baseFare) || 4000;
   let baseDesc = `${booking.tariffType || "Local"}`;
   if (booking.tariffPackageName) {
     baseDesc += ` (${booking.tariffPackageName})`;
@@ -238,74 +245,112 @@ function computeInvoiceData({
     amount: baseFare,
   });
 
-  if (booking.extraHoursCost && booking.extraHoursCost > 0) {
-    const rate = booking.extraHoursRate || 100;
-    const hours = Math.round(booking.extraHoursCost / rate);
+  const extraHoursCost = num(booking.extraHoursCost);
+  if (extraHoursCost > 0) {
+    const rate = num(booking.extraHoursRate) || 250;
+    const hours = Math.round(extraHoursCost / rate);
     items.push({
       num: itemCounter++,
       description: `Extra Hours (${hours}h × ₹${rate})`,
       qty: 1,
-      rate: booking.extraHoursCost,
-      amount: booking.extraHoursCost,
+      rate: extraHoursCost,
+      amount: extraHoursCost,
     });
   }
 
-  if (booking.extraKmCost && booking.extraKmCost > 0) {
-    const rate = booking.extraKmRate || 15;
-    const km = Math.round(booking.extraKmCost / rate);
+  const extraKmCost = num(booking.extraKmCost);
+  if (extraKmCost > 0) {
+    const rate = num(booking.extraKmRate) || 20;
+    const km = Math.round(extraKmCost / rate);
     items.push({
       num: itemCounter++,
       description: `Extra KM (${km}km × ₹${rate})`,
       qty: 1,
-      rate: booking.extraKmCost,
-      amount: booking.extraKmCost,
+      rate: extraKmCost,
+      amount: extraKmCost,
     });
   }
 
-  if (booking.driverBataCost && booking.driverBataCost > 0) {
+  const driverBataCost = num(booking.driverBataCost);
+  if (driverBataCost > 0) {
     items.push({
       num: itemCounter++,
       description: "Driver Bata",
       qty: 1,
-      rate: booking.driverBataCost,
-      amount: booking.driverBataCost,
+      rate: driverBataCost,
+      amount: driverBataCost,
     });
   }
 
-  if (booking.nightHaltCost && booking.nightHaltCost > 0) {
+  const nightHaltCost = num(booking.nightHaltCost) || num(booking.nightHalt);
+  if (nightHaltCost > 0) {
     items.push({
       num: itemCounter++,
       description: "Night Halt",
       qty: 1,
-      rate: booking.nightHaltCost,
-      amount: booking.nightHaltCost,
+      rate: nightHaltCost,
+      amount: nightHaltCost,
     });
   }
 
-  if (booking.tolls && booking.tolls > 0) {
+  if (
+    booking.showFuelInInvoice &&
+    (booking.fuelChargesCost || booking.fuelRatePerKm || booking.fuelPricePerLitre)
+  ) {
+    let fuelAmount = num(booking.fuelChargesCost);
+    let desc = "Petrol / Fuel Charges";
+
+    if (booking.vehicleMileageKmpl && booking.fuelPricePerLitre) {
+      const mileage = num(booking.vehicleMileageKmpl);
+      const pricePerL = num(booking.fuelPricePerLitre);
+      const litres = mileage > 0 ? (Number(totalKm) / mileage).toFixed(1) : "0";
+      desc = `Petrol / Fuel Charges (${totalKm}km ÷ ${mileage}km/l = ${litres}L × ₹${pricePerL}/L)`;
+      if (!fuelAmount && mileage > 0) {
+        fuelAmount = Math.round((Number(totalKm) / mileage) * pricePerL);
+      }
+    } else if (booking.fuelRatePerKm) {
+      const fuelRate = num(booking.fuelRatePerKm);
+      desc = `Petrol / Fuel Charges (${totalKm}km × ₹${fuelRate}/km)`;
+      if (!fuelAmount) fuelAmount = Number(totalKm) * fuelRate;
+    } else {
+      desc = `Petrol / Fuel Charges (${totalKm}km)`;
+    }
+
+    items.push({
+      num: itemCounter++,
+      description: desc,
+      qty: 1,
+      rate: fuelAmount,
+      amount: fuelAmount,
+    });
+  }
+
+  const tollsCost = num(booking.tolls);
+  if (tollsCost > 0) {
     items.push({
       num: itemCounter++,
       description: "Tolls",
       qty: 1,
-      rate: booking.tolls,
-      amount: booking.tolls,
+      rate: tollsCost,
+      amount: tollsCost,
     });
   }
 
-  if (booking.parking && booking.parking > 0) {
+  const parkingCost = num(booking.parking);
+  if (parkingCost > 0) {
     items.push({
       num: itemCounter++,
       description: "Parking",
       qty: 1,
-      rate: booking.parking,
-      amount: booking.parking,
+      rate: parkingCost,
+      amount: parkingCost,
     });
   }
 
   const otherPassThrough =
-    (booking.statePermit || 0) +
-    (booking.interstateEntryTax || 0) +
-    (booking.meals || 0);
+    num(booking.statePermit) +
+    num(booking.interstateEntryTax) +
+    num(booking.meals);
   if (otherPassThrough > 0) {
     items.push({
       num: itemCounter++,
@@ -316,10 +361,10 @@ function computeInvoiceData({
     });
   }
 
-  const subtotalAmount = items.reduce((sum, i) => sum + i.amount, 0);
-  const discountAmount = Math.max(0, Number(booking.discount) || 0);
+  const subtotalAmount = items.reduce((sum, i) => sum + num(i.amount), 0);
+  const discountAmount = Math.max(0, num(booking.discount));
   const totalInvoiceAmount = Math.max(0, subtotalAmount - discountAmount);
-  const advancePaid = booking.customerAdvance || booking.receivedAmount || 0;
+  const advancePaid = num(booking.customerAdvance);
   const balancePayable = Math.max(0, totalInvoiceAmount - advancePaid);
   const amountInWords = numberToWordsINR(totalInvoiceAmount);
 
@@ -329,6 +374,7 @@ function computeInvoiceData({
     supplierAddress,
     supplierEmail,
     supplierPhone,
+    supplierLogoUrl,
     billToName,
     billToAddress,
     travelerName,
@@ -365,6 +411,7 @@ export function buildInvoiceHtml(params: InvoicePdfParams): string {
     supplierAddress,
     supplierEmail,
     supplierPhone,
+    supplierLogoUrl,
     billToName,
     billToAddress,
     travelerName,
@@ -398,21 +445,25 @@ export function buildInvoiceHtml(params: InvoicePdfParams): string {
   <meta charset="UTF-8">
   <title>Invoice - ${billNo}</title>
   <style>
+    @import url('https://fonts.googleapis.com/css2?family=Sora:wght@400;500&display=swap');
     * {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
+      font-family: 'Sora', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-family: 'Sora', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       color: #0f172a;
       background: #ffffff;
-      padding: 30px 38px;
+      padding: 24px 30px;
       font-size: 12px;
-      line-height: 1.4;
+      font-weight: 400;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
     }
     .sheet {
-      max-width: 720px;
+      max-width: 780px;
       margin: 0 auto;
       background: #ffffff;
     }
@@ -424,339 +475,355 @@ export function buildInvoiceHtml(params: InvoicePdfParams): string {
       margin-bottom: 12px;
     }
     .supplier-name {
-      font-size: 22px;
-      font-weight: 800;
-      letter-spacing: -0.3px;
-      color: #000000;
+      font-size: 24px;
+      font-weight: 500;
+      letter-spacing: -0.025em;
+      color: #0f172a;
       text-transform: uppercase;
-      line-height: 1.1;
+      line-height: 1.15;
     }
     .supplier-address {
-      font-size: 10.5px;
+      font-size: 11px;
       color: #475569;
       margin-top: 4px;
       line-height: 1.35;
+      max-width: 430px;
     }
     .supplier-contact {
-      font-size: 10.5px;
+      font-size: 11px;
       color: #475569;
       margin-top: 2px;
     }
     .invoice-title {
-      font-size: 26px;
-      font-weight: 800;
+      font-size: 24px;
+      font-weight: 500;
       color: #f16623;
       text-transform: uppercase;
       text-align: right;
-      letter-spacing: -0.5px;
-      line-height: 1;
+      letter-spacing: -0.025em;
+      line-height: 1.1;
     }
     .meta-row {
       text-align: right;
-      font-size: 11.5px;
-      margin-top: 4px;
+      font-size: 12px;
+      margin-top: 3px;
     }
     .meta-label {
       color: #64748b;
+      font-weight: 400;
       margin-right: 8px;
     }
     .meta-val {
-      font-weight: 700;
+      font-weight: 500;
       color: #0f172a;
     }
     /* Divider */
     .hr-main {
       border: none;
-      border-top: 1.8px solid #000000;
-      margin: 14px 0 16px 0;
+      border-top: 2.5px solid #0f172a;
+      border-radius: 6px;
+      margin: 12px 0 14px 0;
     }
     /* Two Cards Side by Side */
     .cards-row {
-      display: flex;
-      gap: 14px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
       margin-bottom: 12px;
     }
     .card {
-      flex: 1;
       border: 1px solid #cbd5e1;
-      border-radius: 4px;
+      border-radius: 6px;
       padding: 12px;
       background: #ffffff;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
     }
     .card-title {
-      font-size: 9.5px;
-      font-weight: 700;
+      font-size: 10px;
+      font-weight: 500;
       color: #94a3b8;
       text-transform: uppercase;
-      letter-spacing: 0.5px;
+      letter-spacing: 0.05em;
     }
     .bill-name {
-      font-size: 13px;
-      font-weight: 800;
+      font-size: 14px;
+      font-weight: 500;
       color: #0f172a;
       text-transform: uppercase;
       margin-top: 3px;
     }
     .bill-address {
-      font-size: 10.5px;
+      font-size: 11px;
       color: #475569;
-      margin-top: 3px;
-      line-height: 1.35;
-      min-height: 34px;
+      margin-top: 4px;
+      line-height: 1.4;
+      min-height: 32px;
     }
     .bill-meta {
       border-top: 1px solid #f1f5f9;
       margin-top: 10px;
-      padding-top: 6px;
-      font-size: 10.5px;
+      padding-top: 8px;
+      font-size: 11px;
     }
     .flex-between {
       display: flex;
       justify-content: space-between;
+      align-items: center;
       margin-bottom: 2px;
     }
     .trip-header {
-      font-size: 9.5px;
-      font-weight: 700;
+      font-size: 10px;
+      font-weight: 500;
       color: #334155;
       text-transform: uppercase;
-      letter-spacing: 0.5px;
+      letter-spacing: 0.05em;
       border-bottom: 1px solid #e2e8f0;
-      padding-bottom: 4px;
+      padding-bottom: 6px;
       margin-bottom: 8px;
     }
     .veh-duty {
-      display: flex;
-      justify-content: space-between;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
       margin-bottom: 8px;
     }
     .sub-lbl {
-      font-size: 8.5px;
-      font-weight: 700;
+      font-size: 9px;
+      font-weight: 500;
       color: #94a3b8;
       text-transform: uppercase;
     }
     .veh-val {
-      font-size: 12.5px;
-      font-weight: 800;
+      font-size: 14px;
+      font-weight: 500;
       color: #0f172a;
-      font-family: monospace;
+      letter-spacing: -0.02em;
     }
     .duty-val {
-      font-size: 10.5px;
-      font-weight: 700;
+      font-size: 11px;
+      font-weight: 500;
       color: #0f172a;
+      line-height: 1.3;
     }
     .badges-row {
-      display: flex;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
       gap: 6px;
       margin-bottom: 6px;
     }
     .badge {
-      flex: 1;
       background: #f8fafc;
       border: 1px solid #e2e8f0;
-      border-radius: 3px;
-      padding: 4px 2px;
+      border-radius: 6px;
+      padding: 6px 4px;
       text-align: center;
     }
     .badge-num {
-      font-size: 13px;
-      font-weight: 800;
+      font-size: 14px;
+      font-weight: 500;
       color: #0f172a;
-      font-family: monospace;
     }
     .badge-lbl {
-      font-size: 7.5px;
-      font-weight: 700;
+      font-size: 9px;
+      font-weight: 500;
       color: #94a3b8;
       text-transform: uppercase;
     }
     .odometer {
-      font-size: 9.5px;
+      font-size: 10px;
       color: #64748b;
       text-align: center;
-      font-family: monospace;
     }
     /* Travelled Places */
     .travelled-box {
       border: 1px solid #cbd5e1;
-      border-radius: 4px;
+      border-radius: 6px;
       padding: 10px 12px;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
     }
     .pill {
       display: inline-block;
       background: #f8fafc;
       border: 1px solid #e2e8f0;
-      border-radius: 3px;
+      border-radius: 6px;
       padding: 2px 8px;
       font-size: 11px;
-      font-weight: 600;
-      color: #0f172a;
+      font-weight: 500;
+      color: #1e293b;
       margin-right: 4px;
-      margin-bottom: 3px;
+      margin-bottom: 2px;
     }
     .arrow {
-      color: #94a3b8;
-      font-weight: bold;
-      margin-right: 4px;
+      color: #f16623;
+      font-weight: 500;
+      margin: 0 4px 0 1px;
     }
     /* Table of Particulars */
     .table-box {
-      border-top: 1.8px solid #000000;
-      border-bottom: 1.8px solid #000000;
-      margin-bottom: 12px;
+      border-top: 2px solid #0f172a;
+      border-bottom: 2px solid #0f172a;
+      border-radius: 6px;
+      margin-bottom: 14px;
     }
     table.particulars {
       width: 100%;
       border-collapse: collapse;
-      font-size: 11.5px;
+      font-size: 12px;
     }
     table.particulars th {
       border-bottom: 1px solid #cbd5e1;
-      padding: 7px 8px;
-      font-size: 9.5px;
-      font-weight: 700;
+      padding: 8px 10px;
+      font-size: 10px;
+      font-weight: 500;
       color: #334155;
       text-transform: uppercase;
     }
     table.particulars td {
-      padding: 6.5px 8px;
-      border-bottom: 1px solid #f1f5f9;
+      padding: 7px 10px;
+      border-bottom: 1px solid #e2e8f0;
+      font-weight: 400;
+    }
+    table.particulars tbody tr:last-child td {
+      border-bottom: none;
     }
     /* Amount & Total */
     .totals-row {
-      display: flex;
-      justify-content: space-between;
+      display: grid;
+      grid-template-columns: 7fr 5fr;
       align-items: flex-start;
       margin-bottom: 14px;
       gap: 16px;
     }
-    .words-box {
-      flex: 1;
-    }
     .words-val {
-      font-size: 11.5px;
-      font-weight: 800;
+      font-size: 12px;
+      font-weight: 500;
       color: #0f172a;
       margin-top: 3px;
-      line-height: 1.35;
-    }
-    .total-box {
-      width: 240px;
+      line-height: 1.4;
     }
     .total-bar {
-      border-top: 1.8px solid #000000;
-      border-bottom: 1.8px solid #000000;
-      padding: 6px 0;
+      border-top: 2px solid #0f172a;
+      border-bottom: 2px solid #0f172a;
+      border-radius: 6px;
+      padding: 6px 4px;
       display: flex;
       justify-content: space-between;
       align-items: baseline;
     }
     .total-lbl {
-      font-size: 13px;
-      font-weight: 900;
+      font-size: 14px;
+      font-weight: 500;
       text-transform: uppercase;
       color: #0f172a;
     }
     .total-amt {
-      font-size: 17px;
-      font-weight: 900;
+      font-size: 18px;
+      font-weight: 500;
       color: #0f172a;
-      font-family: monospace;
     }
     /* Bank & Signature */
     .footer-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: flex-end;
+      display: grid;
+      grid-template-columns: 7fr 5fr;
+      align-items: end;
       margin-top: 10px;
       gap: 16px;
     }
     .bank-card {
-      flex: 1;
       border: 1px solid #cbd5e1;
-      border-radius: 4px;
-      padding: 10px 12px;
+      border-radius: 6px;
+      padding: 12px;
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 12px;
+    }
+    .bank-info {
+      flex: 1;
     }
     .bank-info table {
       border-collapse: collapse;
-      font-size: 10.5px;
+      font-size: 11px;
+      width: 100%;
     }
     .bank-info td {
-      padding: 1px 0;
+      padding: 2px 0;
     }
     .bank-info td:first-child {
       color: #64748b;
-      width: 50px;
+      font-weight: 500;
+      width: 54px;
     }
     .bank-info td:last-child {
-      font-weight: 700;
+      font-weight: 500;
       color: #0f172a;
     }
     .qr-container {
       text-align: center;
-      padding: 6px 8px;
+      padding: 8px;
       background: #f8fafc;
       border: 1px solid #e2e8f0;
       border-radius: 6px;
-      min-width: 95px;
+      flex-shrink: 0;
     }
     .qr-img {
-      width: 82px;
-      height: 82px;
+      width: 116px;
+      height: 116px;
       object-fit: contain;
       background: #ffffff;
-      border-radius: 4px;
-      padding: 2px;
+      border-radius: 6px;
+      padding: 4px;
       display: block;
       margin: 0 auto;
     }
     .qr-lbl {
-      font-size: 8px;
-      font-weight: 800;
+      font-size: 10px;
+      font-weight: 500;
       color: #1e293b;
-      margin-top: 3px;
-      letter-spacing: 0.5px;
+      margin-top: 4px;
+      letter-spacing: 0.04em;
       text-transform: uppercase;
+    }
+    .sig-wrap {
+      display: flex;
+      justify-content: flex-end;
     }
     .sig-col {
       width: 200px;
       text-align: center;
     }
     .for-supplier {
-      font-size: 11px;
-      font-weight: 800;
+      font-size: 12px;
+      font-weight: 500;
       color: #0f172a;
       margin-bottom: 4px;
     }
     .stamp-container {
-      height: 70px;
+      height: 96px;
       display: flex;
       align-items: center;
       justify-content: center;
     }
     .sig-line {
       border-top: 1px solid #94a3b8;
-      padding-top: 4px;
-      font-size: 10.5px;
-      font-weight: 700;
-      color: #475569;
+      border-radius: 6px;
+      padding-top: 6px;
+      font-size: 11px;
+      font-weight: 500;
+      color: #334155;
     }
     .disclaimer {
-      margin-top: 18px;
-      padding-top: 10px;
-      border-top: 1px solid #f1f5f9;
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid #e2e8f0;
       text-align: center;
-      font-size: 9px;
-      font-weight: 700;
-      color: #64748b;
+      font-size: 11px;
+      font-weight: 500;
+      color: #475569;
       text-transform: uppercase;
-      letter-spacing: 0.5px;
+      letter-spacing: 0.04em;
     }
   </style>
 </head>
@@ -764,8 +831,13 @@ export function buildInvoiceHtml(params: InvoicePdfParams): string {
   <div class="sheet">
     
     <!-- 1. Header -->
-    <div class="header">
+    <div class="header" style="padding-top: 16px;">
       <div>
+        ${
+          supplierLogoUrl
+            ? `<img src="${supplierLogoUrl}" alt="${supplierName}" style="height: 44px; max-width: 170px; object-fit: contain; margin-bottom: 4px; display: block;" />`
+            : ""
+        }
         <div class="supplier-name">${supplierName}</div>
         <div class="supplier-address">${supplierAddress}</div>
         <div class="supplier-contact">${supplierEmail}&nbsp;&middot;&nbsp;${supplierPhone}</div>
@@ -774,7 +846,7 @@ export function buildInvoiceHtml(params: InvoicePdfParams): string {
         <div class="invoice-title">INVOICE</div>
         <div class="meta-row"><span class="meta-label">Bill No</span><span class="meta-val">${billNo}</span></div>
         <div class="meta-row"><span class="meta-label">Date</span><span class="meta-val">${invoiceDateStr}</span></div>
-        <div class="meta-row"><span class="meta-label">Booking</span><span class="meta-val" style="font-family: monospace;">${bookingNumber}</span></div>
+        <div class="meta-row"><span class="meta-label">Booking</span><span class="meta-val">${bookingNumber}</span></div>
       </div>
     </div>
 
@@ -784,19 +856,21 @@ export function buildInvoiceHtml(params: InvoicePdfParams): string {
     <div class="cards-row">
       <!-- BILL TO -->
       <div class="card">
-        <div class="card-title">BILL TO</div>
-        <div class="bill-name">${billToName}</div>
-        <div class="bill-address">${billToAddress}</div>
+        <div>
+          <div class="card-title">BILL TO</div>
+          <div class="bill-name">${billToName}</div>
+          <div class="bill-address">${billToAddress}</div>
+        </div>
         <div class="bill-meta">
           <div class="flex-between">
             <span style="color:#64748b;">Traveler Name</span>
-            <strong style="color:#0f172a;">${travelerName}</strong>
+            <span style="color:#0f172a; font-weight:500;">${travelerName}</span>
           </div>
           ${
             travelerMobile
               ? `<div class="flex-between" style="margin-top:2px;">
                   <span style="color:#64748b;">Contact No</span>
-                  <strong style="color:#0f172a; font-family: monospace;">${travelerMobile}</strong>
+                  <span style="color:#0f172a; font-weight:500;">${travelerMobile}</span>
                 </div>`
               : ""
           }
@@ -832,7 +906,7 @@ export function buildInvoiceHtml(params: InvoicePdfParams): string {
           </div>
         </div>
 
-        <div class="odometer">Odometer ${startKm} – ${endKm}</div>
+        <div class="odometer">Odometer <span style="color:#1e293b; font-weight:500;">${startKm}</span> → <span style="color:#1e293b; font-weight:500;">${endKm}</span></div>
       </div>
     </div>
 
@@ -856,9 +930,9 @@ export function buildInvoiceHtml(params: InvoicePdfParams): string {
           <tr>
             <th style="width: 32px; text-align: center;">#</th>
             <th style="text-align: left;">PARTICULARS</th>
-            <th style="width: 50px; text-align: center;">QTY</th>
-            <th style="width: 110px; text-align: right;">RATE (₹)</th>
-            <th style="width: 120px; text-align: right;">AMOUNT (₹)</th>
+            <th style="width: 56px; text-align: center;">QTY</th>
+            <th style="width: 115px; text-align: right;">RATE (₹)</th>
+            <th style="width: 125px; text-align: right;">AMOUNT (₹)</th>
           </tr>
         </thead>
         <tbody>
@@ -866,11 +940,11 @@ export function buildInvoiceHtml(params: InvoicePdfParams): string {
             .map(
               (it) => `
           <tr>
-            <td style="text-align: center; color: #64748b; font-family: monospace;">${it.num}</td>
-            <td style="font-weight: 600; color: #0f172a;">${it.description}</td>
-            <td style="text-align: center; color: #334155; font-family: monospace;">${it.qty}</td>
-            <td style="text-align: right; color: #334155; font-family: monospace;">${it.rate.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
-            <td style="text-align: right; font-weight: 700; color: #0f172a; font-family: monospace;">${it.amount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+            <td style="text-align: center; color: #64748b;">${it.num}</td>
+            <td style="font-weight: 500; color: #0f172a;">${it.description}</td>
+            <td style="text-align: center; color: #334155;">${it.qty}</td>
+            <td style="text-align: right; color: #1e293b;">${it.rate.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+            <td style="text-align: right; font-weight: 500; color: #0f172a;">${it.amount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
           </tr>`
             )
             .join("")}
@@ -887,14 +961,14 @@ export function buildInvoiceHtml(params: InvoicePdfParams): string {
       <div class="total-box">
         ${
           discountAmount > 0
-            ? `<div style="font-size: 11px; margin-bottom: 5px;">
+            ? `<div style="font-size: 11px; margin-bottom: 6px;">
                 <div style="display:flex; justify-content:space-between; color:#475569;">
                   <span>Subtotal</span>
-                  <span style="font-family: monospace;">₹${subtotalAmount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                  <span>₹${subtotalAmount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                 </div>
-                <div style="display:flex; justify-content:space-between; color:#e11d48; font-weight:600; margin-top:2px;">
+                <div style="display:flex; justify-content:space-between; color:#e11d48; font-weight:500; margin-top:2px;">
                   <span>Less: Discount</span>
-                  <span style="font-family: monospace;">&minus; ₹${discountAmount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                  <span>&minus; ₹${discountAmount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                 </div>
               </div>`
             : ""
@@ -905,14 +979,14 @@ export function buildInvoiceHtml(params: InvoicePdfParams): string {
         </div>
         ${
           advancePaid > 0
-            ? `<div style="font-size: 11px; margin-top: 5px;">
+            ? `<div style="font-size: 11px; margin-top: 6px;">
                 <div style="display:flex; justify-content:space-between; color:#059669;">
                   <span>Less: Advance Received</span>
-                  <span style="font-family: monospace;">&minus; ₹${advancePaid.toLocaleString("en-IN")}</span>
+                  <span>&minus; ₹${advancePaid.toLocaleString("en-IN")}</span>
                 </div>
-                <div style="display:flex; justify-content:space-between; font-weight:800; color:#0f172a; border-top:1px solid #e2e8f0; margin-top:3px; padding-top:3px;">
+                <div style="display:flex; justify-content:space-between; font-weight:500; color:#0f172a; border-top:1px solid #e2e8f0; margin-top:3px; padding-top:3px;">
                   <span>Net Balance Payable</span>
-                  <span style="color:#f16623; font-family: monospace;">₹${balancePayable.toLocaleString("en-IN")}</span>
+                  <span style="color:#f16623;">₹${balancePayable.toLocaleString("en-IN")}</span>
                 </div>
               </div>`
             : ""
@@ -926,11 +1000,11 @@ export function buildInvoiceHtml(params: InvoicePdfParams): string {
         <div class="bank-info">
           <div class="card-title" style="margin-bottom: 5px;">BANK ACCOUNT DETAILS</div>
           <table>
-            <tr><td>Bank</td><td>${defaultBank.bankName || "INDIAN BANK"}</td></tr>
+            <tr><td>Bank</td><td>${defaultBank.bankName || "HDFC"}</td></tr>
             <tr><td>Name</td><td>${defaultBank.accountHolderName || supplierName}</td></tr>
-            <tr><td>A/C No</td><td style="font-family: monospace; letter-spacing: 0.5px;">${defaultBank.accountNumber || "6755529918"}</td></tr>
-            <tr><td>IFSC</td><td style="font-family: monospace;">${defaultBank.ifscCode || "IDIB000S142"}</td></tr>
-            <tr><td>UPI ID</td><td style="color:#f16623; font-family: monospace;">${effectiveUpiId}</td></tr>
+            <tr><td>A/C No</td><td style="letter-spacing: 0.03em;">${defaultBank.accountNumber || "99992745274527"}</td></tr>
+            <tr><td>IFSC</td><td>${defaultBank.ifscCode || "HDFC0000568"}</td></tr>
+            <tr><td>UPI ID</td><td style="color:#f16623;">${effectiveUpiId}</td></tr>
           </table>
         </div>
         <div class="qr-container">
@@ -939,15 +1013,16 @@ export function buildInvoiceHtml(params: InvoicePdfParams): string {
         </div>
       </div>
 
-      <div class="sig-col">
+      <div class="sig-wrap">
+        <div class="sig-col">
         <div class="for-supplier">For ${supplierName}</div>
         <div class="stamp-container">
           ${
             shouldShowSignature
               ? entityData?.signatureUrl
-                ? `<img src="${entityData.signatureUrl}" alt="Authorised Stamp / Signature" style="max-height: 70px; max-width: 140px; object-fit: contain;" />`
+                ? `<img src="${entityData.signatureUrl}" alt="Authorised Stamp / Signature" style="max-height: 92px; max-width: 170px; object-fit: contain;" />`
                 : `<!-- Circular Blue Stamp Seal -->
-          <svg width="70" height="70" viewBox="0 0 100 100">
+          <svg width="76" height="76" viewBox="0 0 100 100">
             <circle cx="50" cy="50" r="46" fill="none" stroke="#1d4ed8" stroke-width="2.5" />
             <circle cx="50" cy="50" r="41" fill="none" stroke="#1d4ed8" stroke-width="1.2" />
             <path id="curveTop" d="M 18,50 A 32,32 0 0,1 82,50" fill="none" />
@@ -966,6 +1041,7 @@ export function buildInvoiceHtml(params: InvoicePdfParams): string {
           }
         </div>
         <div class="sig-line">Authorised Signatory</div>
+      </div>
       </div>
     </div>
 
@@ -1005,8 +1081,10 @@ function toPdfSafeText(input: string): string {
     .replace(/×/g, "x");
 }
 
-function formatInrNum(n: number): string {
-  return n.toLocaleString("en-IN", {
+function formatInrNum(n: unknown): string {
+  const num = Number(n);
+  const safe = Number.isFinite(num) ? num : 0;
+  return safe.toLocaleString("en-IN", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
@@ -1451,9 +1529,15 @@ export async function generateInvoicePdf(params: InvoicePdfParams): Promise<Buff
     base64Signature = await resolveImageAsBase64(base64Signature);
   }
 
+  let base64Logo = params.entityData?.logoUrl;
+  if (base64Logo && !base64Logo.startsWith("data:")) {
+    base64Logo = await resolveImageAsBase64(base64Logo);
+  }
+
   const enrichedEntity = {
     ...params.entityData,
     ...(base64Signature ? { signatureUrl: base64Signature } : {}),
+    ...(base64Logo ? { logoUrl: base64Logo } : {}),
   };
 
   const resolvedParams: InvoicePdfParams = {
@@ -1478,25 +1562,30 @@ export async function generateInvoicePdf(params: InvoicePdfParams): Promise<Buff
 
   try {
     const page = await browser.newPage();
-    await page.setContent(html, { waitUntil: "domcontentloaded" });
+    await page.setContent(html, { waitUntil: "domcontentloaded", timeout: 15000 });
 
-    // Ensure all images are fully loaded before capturing PDF
+    // Ensure all images & Google Font (Sora) are loaded or time out cleanly
     await page.evaluate(async () => {
       const images = Array.from(document.querySelectorAll("img"));
-      await Promise.all(
-        images.map((img) => {
-          if (img.complete) return;
-          return new Promise((resolve) => {
-            img.onload = resolve;
-            img.onerror = resolve;
-          });
-        })
-      );
+      await Promise.race([
+        Promise.all([
+          ...images.map((img) => {
+            if (img.complete) return;
+            return new Promise((resolve) => {
+              img.onload = resolve;
+              img.onerror = resolve;
+            });
+          }),
+          document.fonts ? document.fonts.ready : Promise.resolve(),
+        ]),
+        new Promise((resolve) => setTimeout(resolve, 4000)),
+      ]);
     });
 
     const pdfUint8Array = await page.pdf({
       format: "A4",
       printBackground: true,
+      timeout: 20000,
       margin: {
         top: "8mm",
         bottom: "8mm",
@@ -1505,7 +1594,10 @@ export async function generateInvoicePdf(params: InvoicePdfParams): Promise<Buff
       },
     });
     return Buffer.from(pdfUint8Array);
+  } catch (pdfErr) {
+    console.warn("Puppeteer PDF render failed, falling back to jsPDF:", pdfErr);
+    return buildInvoicePdfWithJsPdf(resolvedParams);
   } finally {
-    await browser.close();
+    await browser.close().catch(() => {});
   }
 }

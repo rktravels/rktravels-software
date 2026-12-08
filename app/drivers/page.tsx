@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
+import { Toast } from "@/components/Toast";
 import {
   UserCheck,
   User,
@@ -1096,31 +1097,8 @@ export default function DriversPage() {
 
   return (
     <div className="space-y-4">
-      {/* Feedback Banner */}
-      {feedback && (
-        <div
-          role="alert"
-          className={`flex items-center gap-2 p-3 rounded-[6px] border text-xs font-normal transition-all duration-200 ${
-            feedback.type === "success"
-              ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-              : "bg-rose-50 border-rose-200 text-rose-800"
-          }`}
-        >
-          {feedback.type === "success" ? (
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-          ) : (
-            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-          )}
-          <span className="flex-1">{feedback.message}</span>
-          <button
-            type="button"
-            onClick={() => setFeedback(null)}
-            className="text-slate-400 hover:text-slate-600 text-[11px] cursor-pointer"
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
+      {/* Feedback Toast */}
+      <Toast feedback={feedback} onClose={() => setFeedback(null)} />
 
       {/* Header and Action Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 rounded-[6px] border border-slate-200/90 shadow-2xs">

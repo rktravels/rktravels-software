@@ -14,6 +14,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
   const [deniedToast, setDeniedToast] = useState(false);
 
   const isLoginPage = pathname === "/login";
+  const isPublicClientInvoice = pathname?.startsWith("/clientinvoices");
 
   // Check for denied query parameter on client without triggering useSearchParams prerender bailout
   useEffect(() => {
@@ -29,16 +30,16 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
 
   // Auth redirection checks
   useEffect(() => {
-    if (loading) return;
+    if (loading || isPublicClientInvoice) return;
 
     if (!user && !isLoginPage) {
       router.replace(`/login?redirect=${encodeURIComponent(pathname)}`);
     } else if (user && isLoginPage) {
       router.replace("/dashboard");
     }
-  }, [user, loading, isLoginPage, pathname, router]);
+  }, [user, loading, isLoginPage, isPublicClientInvoice, pathname, router]);
 
-  if (isLoginPage) {
+  if (isLoginPage || isPublicClientInvoice) {
     return <>{children}</>;
   }
 

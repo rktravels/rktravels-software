@@ -1,6 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { generateInvoicePdf } from "@/lib/invoice-pdf-generator";
-import { uploadInvoicePdfToImageKit } from "@/lib/imagekit-upload";
 import {
   sendMetaWhatsAppMessage,
   formatOrdinalDate,
@@ -17,27 +15,29 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const {
       booking,
-      entityData = {},
       companyData = {},
       recipientPhone,
-      includeSignature = true,
-    } = body;
+    } = body || {};
 
-    if (!booking) {
+    if (!booking || typeof booking !== "object") {
       return NextResponse.json(
         { success: false, error: "Booking details are required." },
         { status: 400 }
       );
     }
 
-    const targetPhone =
+    const safeCompanyData: Record<string, unknown> =
+      companyData && typeof companyData === "object" ? companyData : {};
+
+    const targetPhone = String(
       recipientPhone ||
-      booking.travelerMobile ||
-      booking.customerMobile ||
-      companyData?.phone ||
-      companyData?.mobileNumber ||
-      booking.contactNumber ||
-      "";
+        booking.travelerMobile ||
+        booking.customerMobile ||
+        safeCompanyData.phone ||
+        safeCompanyData.mobileNumber ||
+        booking.contactNumber ||
+        ""
+    ).trim();
 
     if (!targetPhone) {
       return NextResponse.json(
@@ -49,71 +49,70 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Ensure entity data contains complete bank accounts and payment QR code
-    let finalEntityData = { ...entityData };
-    if (!finalEntityData?.paymentQrUrl && !finalEntityData?.bankAccounts?.length) {
-      try {
-        const { getDocs, collection, query, limit } = await import("firebase/firestore");
-        const { db } = await import("@/lib/firebase");
-        const snap = await getDocs(query(collection(db, "entities"), limit(1)));
-        if (!snap.empty) {
-          finalEntityData = { id: snap.docs[0].id, ...snap.docs[0].data(), ...finalEntityData };
-        }
-      } catch (err) {
-        console.warn("Could not fetch entity fallback:", err);
-      }
-    }
+    // 1. Build public client invoice URL (invoices are rendered & merged on demand; no ImageKit upload)
+    const safeBookingId = String(
+      booking.id ||
+        booking.invoiceNumber ||
+        booking.bookingNumber ||
+        "invoice"
+    ).replace(/[^a-zA-Z0-9_-]/g, "_");
+    const appBaseUrl = (
+      process.env.NEXT_PUBLIC_APP_URL || "https://software.rktravels.app"
+    ).replace(/\/$/, "");
+    const clientInvoiceUrl = `${appBaseUrl}/clientinvoices/${safeBookingId}`;
 
-    // 1. Generate Invoice PDF Buffer matching exact layout
-    const pdfBuffer = await generateInvoicePdf({
-      booking,
-      entityData: finalEntityData,
-      companyData,
-      includeSignature: Boolean(includeSignature ?? booking.isClosed ?? true),
-    });
+    const cleanMetaParam = (val: string, fallback: string): string => {
+      const cleaned = val.replace(/[\r\n\t]+/g, " ").replace(/\s{2,}/g, " ").trim();
+      return cleaned || fallback;
+    };
 
-    // 2. Upload to ImageKit storage at /invoices/rktravels/
-    const uploadRes = await uploadInvoicePdfToImageKit(
-      pdfBuffer,
-      booking.id || "booking",
-      booking.invoiceNumber
+    // 2. Prepare parameters for Meta Template
+    const customerName = cleanMetaParam(
+      String(
+        booking.travelerName ||
+          booking.customerName ||
+          safeCompanyData.legalName ||
+          ""
+      ),
+      "Customer"
     );
 
-    const invoicePdfUrl = uploadRes.url;
-
-    // 3. Prepare parameters for Meta Template 1
-    const customerName =
-      booking.travelerName ||
-      booking.customerName ||
-      companyData?.legalName ||
-      "Customer";
-
-    const rawInvoiceNo =
-      booking.invoiceNumber || booking.bookingNumber || "INV208755678";
+    const rawInvoiceNo = cleanMetaParam(
+      String(booking.invoiceNumber || booking.bookingNumber || ""),
+      "INV208755678"
+    );
     const invoiceNumber = rawInvoiceNo.startsWith("#")
       ? rawInvoiceNo
       : `#${rawInvoiceNo}`;
 
-    const invoiceDate = formatOrdinalDate(
-      booking.invoiceDate || booking.startDate || new Date()
+    const invoiceDate = cleanMetaParam(
+      formatOrdinalDate(booking.invoiceDate || booking.startDate || new Date()),
+      formatOrdinalDate(new Date())
     );
 
-    const pickupDateOrLocation = booking.startDate
-      ? formatOrdinalDate(booking.startDate)
-      : booking.fromLocation || "Pickup Location";
+    const pickupDateOrLocation = cleanMetaParam(
+      booking.startDate
+        ? formatOrdinalDate(booking.startDate)
+        : String(booking.fromLocation || ""),
+      "Pickup Location"
+    );
 
-    const dropDateOrLocation = booking.endDate
-      ? formatOrdinalDate(booking.endDate)
-      : booking.toLocation || "Drop Location";
+    const dropDateOrLocation = cleanMetaParam(
+      booking.endDate
+        ? formatOrdinalDate(booking.endDate)
+        : String(booking.toLocation || ""),
+      "Drop Location"
+    );
 
     const totalAmtNum = Number(
       booking.netAmount ?? booking.grossAmount ?? booking.baseFare ?? 0
     );
-    const totalAmount = totalAmtNum.toLocaleString("en-IN");
+    const totalAmount = cleanMetaParam(totalAmtNum.toLocaleString("en-IN"), "0");
 
-    const paymentStatus = (
-      booking.paymentStatus || (totalAmtNum <= 0 ? "PAID" : "PAID")
-    ).toUpperCase();
+    const paymentStatus = cleanMetaParam(
+      String(booking.paymentStatus || "PAID").toUpperCase(),
+      "PAID"
+    );
 
     const templateParams: InvoiceTemplateParams = {
       customerName,
@@ -123,16 +122,16 @@ export async function POST(req: NextRequest) {
       dropDateOrLocation,
       totalAmount,
       paymentStatus,
-      invoicePdfUrl,
-      bookingId: booking.id || "booking",
+      invoicePdfUrl: clientInvoiceUrl,
+      bookingId: String(booking.id || safeBookingId),
     };
 
     const plainText = buildInvoicePlainText(templateParams);
 
     // Meta template components:
     // Body parameters: {{1}} customerName, {{2}} invoiceNumber, {{3}} invoiceDate, {{4}} pickup, {{5}} drop, {{6}} totalAmount, {{7}} paymentStatus
-    // Button URL component: dynamic suffix or URL
-    const templateComponents: any[] = [
+    // Button URL component: dynamic suffix -> https://software.rktravels.app/clientinvoices/{{1}}
+    const templateComponents: Array<Record<string, unknown>> = [
       {
         type: "body",
         parameters: [
@@ -145,27 +144,23 @@ export async function POST(req: NextRequest) {
           { type: "text", text: paymentStatus },
         ],
       },
+      {
+        type: "button",
+        sub_type: "url",
+        index: "0",
+        parameters: [
+          {
+            type: "text",
+            text: safeBookingId,
+          },
+        ],
+      },
     ];
-
-    // Add button parameter for template dynamic URL button
-    // Both safeBookingId and safeBookingId.pdf are uploaded to ImageKit for full compatibility
-    const safeBookingId = (booking.id || "invoice").replace(/[^a-zA-Z0-9_-]/g, "_");
-    templateComponents.push({
-      type: "button",
-      sub_type: "url",
-      index: "0",
-      parameters: [
-        {
-          type: "text",
-          text: safeBookingId,
-        },
-      ],
-    });
 
     const templateName =
       process.env.WHATSAPP_INVOICE_TEMPLATE_NAME || "rk_invoice_notification";
 
-    // 4. Dispatch WhatsApp message
+    // 3. Dispatch WhatsApp message
     const sendRes = await sendMetaWhatsAppMessage({
       toPhone: targetPhone,
       templateName,
@@ -176,17 +171,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       success: sendRes.success,
       configured: sendRes.configured,
-      imageKitUrl: invoicePdfUrl,
+      clientInvoiceUrl,
       messageId: sendRes.messageId,
       waMeUrl: sendRes.waMeUrl,
       error: sendRes.error,
       targetPhone: sanitizePhoneNumber(targetPhone),
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("send-invoice WhatsApp route error:", err);
-    return NextResponse.json(
-      { success: false, error: err.message || "Failed to process WhatsApp invoice." },
-      { status: 500 }
-    );
+    const message =
+      err instanceof Error ? err.message : "Failed to process WhatsApp invoice.";
+    return NextResponse.json({ success: false, error: message }, { status: 500 });
   }
 }

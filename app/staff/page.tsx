@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo, Fragment } from "react";
 import Link from "next/link";
+import { Toast } from "@/components/Toast";
 import {
   ShieldCheck,
   Plus,
@@ -417,23 +418,8 @@ export default function StaffManagementPage() {
         </button>
       </div>
 
-      {/* Feedback Banner */}
-      {feedback && (
-        <div
-          className={`flex items-center gap-2 px-3 py-2 rounded-[6px] text-xs font-normal border ${
-            feedback.type === "success"
-              ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-              : "bg-rose-50 text-rose-800 border-rose-200"
-          }`}
-        >
-          {feedback.type === "success" ? (
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-          ) : (
-            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-          )}
-          <span>{feedback.message}</span>
-        </div>
-      )}
+      {/* Feedback Toast */}
+      <Toast feedback={feedback} onClose={() => setFeedback(null)} />
 
       {/* Filter and Search Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-white p-3 rounded-[6px] border border-slate-200/80 shadow-2xs">

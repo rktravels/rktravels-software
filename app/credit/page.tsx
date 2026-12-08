@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo, Fragment } from "react";
 import Link from "next/link";
+import { Toast } from "@/components/Toast";
 import {
   WalletCards,
   Search,
@@ -538,30 +539,7 @@ export default function CreditPage() {
       </div>
 
       {/* Feedback Toast */}
-      {feedback && (
-        <div
-          className={`p-2.5 rounded-[6px] text-xs flex items-center justify-between ${
-            feedback.type === "success"
-              ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
-              : "bg-red-50 text-red-800 border border-red-200"
-          }`}
-        >
-          <div className="flex items-center gap-2">
-            {feedback.type === "success" ? (
-              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-            ) : (
-              <AlertCircle className="w-4 h-4 text-red-600" />
-            )}
-            <span>{feedback.message}</span>
-          </div>
-          <button
-            onClick={() => setFeedback(null)}
-            className="text-slate-400 hover:text-slate-600"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      )}
+      <Toast feedback={feedback} onClose={() => setFeedback(null)} />
 
       {/* Main Tabs Navigation */}
       <div className="flex items-center justify-between border-b border-slate-200">
