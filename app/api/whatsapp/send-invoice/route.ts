@@ -49,11 +49,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 1. Build public client invoice URL (invoices are rendered & merged on demand; no ImageKit upload)
+    // 1. Build public client invoice URL using bookingNumber (e.g. BK202600009) -> invoiceNumber -> doc id
     const safeBookingId = String(
-      booking.id ||
+      booking.bookingNumber ||
         booking.invoiceNumber ||
-        booking.bookingNumber ||
+        booking.id ||
         "invoice"
     ).replace(/[^a-zA-Z0-9_-]/g, "_");
     const appBaseUrl = (
@@ -128,9 +128,20 @@ export async function POST(req: NextRequest) {
 
     const plainText = buildInvoicePlainText(templateParams);
 
+    const templateName = (
+      process.env.WHATSAPP_INVOICE_TEMPLATE_NAME || "clinet_invoce_version2"
+    ).trim();
+
+    // Note: clinet_invoce_version2 on Meta has URL "https://software.rktravels.app/clientinvoices{{1}}" (no trailing slash before {{1}}),
+    // so {{1}} must start with "/" to resolve to https://software.rktravels.app/clientinvoices/<bookingId>.
+    const buttonUrlParam =
+      templateName === "clinet_invoce_version2"
+        ? `/${safeBookingId}`
+        : safeBookingId;
+
     // Meta template components:
     // Body parameters: {{1}} customerName, {{2}} invoiceNumber, {{3}} invoiceDate, {{4}} pickup, {{5}} drop, {{6}} totalAmount, {{7}} paymentStatus
-    // Button URL component: dynamic suffix -> https://software.rktravels.app/clientinvoices/{{1}}
+    // Button URL component: dynamic suffix
     const templateComponents: Array<Record<string, unknown>> = [
       {
         type: "body",
@@ -151,14 +162,11 @@ export async function POST(req: NextRequest) {
         parameters: [
           {
             type: "text",
-            text: safeBookingId,
+            text: buttonUrlParam,
           },
         ],
       },
     ];
-
-    const templateName =
-      process.env.WHATSAPP_INVOICE_TEMPLATE_NAME || "rk_invoice_notification";
 
     // 3. Dispatch WhatsApp message
     const sendRes = await sendMetaWhatsAppMessage({

@@ -114,7 +114,7 @@ export async function POST(req: NextRequest) {
       process.env.NEXT_PUBLIC_APP_URL || "https://software.rktravels.app"
     ).replace(/\/$/, "");
     const invoiceRouteId = String(
-      booking.id || booking.invoiceNumber || booking.bookingNumber || ""
+      booking.bookingNumber || booking.invoiceNumber || booking.id || ""
     ).trim();
     const clientInvoiceUrl = invoiceRouteId
       ? `${appBaseUrl}/clientinvoices/${encodeURIComponent(invoiceRouteId)}`
