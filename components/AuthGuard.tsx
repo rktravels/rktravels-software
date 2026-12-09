@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useAuth, normalizePermissionKey } from "@/context/AuthContext";
 import { ShieldAlert, ArrowLeft } from "lucide-react";
 import Link from "next/link";
@@ -10,7 +10,6 @@ import { IosSpinner } from "@/components/IosSpinner";
 export function AuthGuard({ children }: { children: React.ReactNode }) {
   const { user, loading, canView } = useAuth();
   const pathname = usePathname();
-  const router = useRouter();
   const [deniedToast, setDeniedToast] = useState(false);
 
   const isLoginPage = pathname === "/login";
@@ -30,14 +29,12 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
 
   // Auth redirection checks
   useEffect(() => {
-    if (loading || isPublicClientInvoice) return;
+    if (loading || isPublicClientInvoice || typeof window === "undefined") return;
 
     if (!user && !isLoginPage) {
-      router.replace(`/login?redirect=${encodeURIComponent(pathname)}`);
-    } else if (user && isLoginPage) {
-      router.replace("/dashboard");
+      window.location.replace(`/login?redirect=${encodeURIComponent(pathname || "/dashboard")}`);
     }
-  }, [user, loading, isLoginPage, isPublicClientInvoice, pathname, router]);
+  }, [user, loading, isLoginPage, isPublicClientInvoice, pathname]);
 
   if (isLoginPage || isPublicClientInvoice) {
     return <>{children}</>;

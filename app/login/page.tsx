@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, Suspense } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { usePwa } from "@/context/PwaContext";
 import {
@@ -26,11 +26,15 @@ import {
   Info,
 } from "lucide-react";
 import { IosSpinner } from "@/components/IosSpinner";
+import { AUTH_COOKIE_NAME } from "@/lib/auth-session";
 
 function LoginForm() {
-  const router = useRouter();
   const searchParams = useSearchParams();
-  const redirectPath = searchParams.get("redirect") || "/dashboard";
+  const rawRedirect = searchParams.get("redirect") || "/dashboard";
+  const redirectPath =
+    rawRedirect.startsWith("/") && !rawRedirect.startsWith("//")
+      ? rawRedirect
+      : "/dashboard";
 
   const { user, loginAdmin, loginStaff } = useAuth();
   const { isInstallable, isInstalled, isIos, promptInstall } = usePwa();
@@ -69,12 +73,27 @@ function LoginForm() {
     await promptInstall();
   };
 
-  // If already logged in, redirect
+  // If already logged in and auth cookie is present, redirect once cleanly (avoiding proxy <-> client loops)
   useEffect(() => {
-    if (user) {
-      router.replace(redirectPath);
+    if (!user || typeof window === "undefined") return;
+    const hasCookie = document.cookie
+      .split(";")
+      .some((c) => c.trim().startsWith(`${AUTH_COOKIE_NAME}=`));
+    if (!hasCookie) return;
+
+    const loopKey = "rk_login_redirect_guard";
+    try {
+      const lastAttempt = Number(sessionStorage.getItem(loopKey) || "0");
+      if (Date.now() - lastAttempt < 4000) {
+        // Avoid rapid reload loops if server middleware rejects cookie
+        return;
+      }
+      sessionStorage.setItem(loopKey, String(Date.now()));
+    } catch {
+      // ignore storage restrictions
     }
-  }, [user, redirectPath, router]);
+    window.location.replace(redirectPath);
+  }, [user, redirectPath]);
 
   // Handle Admin Login Submit
   const handleAdminSubmit = async (e: React.FormEvent) => {
@@ -93,7 +112,12 @@ function LoginForm() {
     setSubmitting(true);
     try {
       await loginAdmin(adminEmail, adminPassword);
-      router.replace(redirectPath);
+      try {
+        sessionStorage.removeItem("rk_login_redirect_guard");
+      } catch {
+        // ignore
+      }
+      window.location.replace(redirectPath);
     } catch (err: any) {
       console.error("Admin login error:", err);
       let msg = "Invalid email address or password.";
@@ -128,7 +152,12 @@ function LoginForm() {
     setSubmitting(true);
     try {
       await loginStaff(cleanMobile, staffMpin);
-      router.replace(redirectPath);
+      try {
+        sessionStorage.removeItem("rk_login_redirect_guard");
+      } catch {
+        // ignore
+      }
+      window.location.replace(redirectPath);
     } catch (err: any) {
       console.error("Staff login error:", err);
       setErrorMsg(err.message || "Login failed. Please check your mobile number and MPIN.");

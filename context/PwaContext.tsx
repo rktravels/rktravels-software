@@ -77,24 +77,6 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
         .catch((err) => {
           console.warn("[PWA] Service worker registration error:", err);
         });
-
-      // Auto-reload on service worker takeover (new deployment)
-      let refreshing = false;
-      navigator.serviceWorker.addEventListener("controllerchange", () => {
-        if (!refreshing) {
-          refreshing = true;
-          window.location.reload();
-        }
-      });
-
-      const handleVisibilityChange = () => {
-        if (document.visibilityState === "visible") {
-          navigator.serviceWorker.getRegistration().then((reg) => {
-            reg?.update().catch(() => {});
-          });
-        }
-      };
-      document.addEventListener("visibilitychange", handleVisibilityChange);
     }
 
     // 5. Listen for beforeinstallprompt event

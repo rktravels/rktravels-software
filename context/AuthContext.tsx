@@ -76,10 +76,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // Initialize session on mount
   useEffect(() => {
     let isMounted = true;
+    let unsub: (() => void) | null = null;
 
     async function initAuth() {
       try {
-        // 1. Check existing signed session cookie/storage
+        // 1. Check existing signed session cookie/storage (and re-sync cookie if recovered from storage)
         const existingSession = await getClientSession();
         if (existingSession && isMounted) {
           setUser({
@@ -95,7 +96,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
 
         // 2. Fallback check Firebase Auth
-        const unsub = onAuthStateChanged(auth, async (fbUser: FirebaseUser | null) => {
+        unsub = onAuthStateChanged(auth, async (fbUser: FirebaseUser | null) => {
           if (!isMounted) return;
           if (fbUser) {
             const adminUser: AuthUser = {
@@ -104,8 +105,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               name: fbUser.displayName || fbUser.email?.split("@")[0] || "Administrator",
               email: fbUser.email || undefined,
             };
-            setUser(adminUser);
             await saveAuthSession(adminUser);
+            setUser(adminUser);
           } else {
             // Check if staff session exists before resetting
             const staffSession = await getClientSession();
@@ -122,10 +123,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               clearClientSession();
             }
           }
-          setLoading(false);
+          if (isMounted) setLoading(false);
         });
-
-        return () => unsub();
       } catch (err) {
         console.warn("Auth initialization warning:", err);
         if (isMounted) setLoading(false);
@@ -136,6 +135,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     return () => {
       isMounted = false;
+      if (unsub) {
+        unsub();
+      }
     };
   }, []);
 
