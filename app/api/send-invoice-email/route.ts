@@ -111,7 +111,7 @@ export async function POST(req: NextRequest) {
         : Number(booking.netAmount || booking.baseFare || 0);
 
     const appBaseUrl = (
-      process.env.NEXT_PUBLIC_APP_URL || "https://software.rktravels.app"
+      process.env.NEXT_PUBLIC_APP_URL || "https://rktravels-software.vercel.app"
     ).replace(/\/$/, "");
     const invoiceRouteId = String(
       booking.bookingNumber || booking.invoiceNumber || booking.id || ""

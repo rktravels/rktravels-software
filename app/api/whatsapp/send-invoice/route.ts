@@ -57,7 +57,7 @@ export async function POST(req: NextRequest) {
         "invoice"
     ).replace(/[^a-zA-Z0-9_-]/g, "_");
     const appBaseUrl = (
-      process.env.NEXT_PUBLIC_APP_URL || "https://software.rktravels.app"
+      process.env.NEXT_PUBLIC_APP_URL || "https://rktravels-software.vercel.app"
     ).replace(/\/$/, "");
     const clientInvoiceUrl = `${appBaseUrl}/clientinvoices/${safeBookingId}`;
 
