@@ -36,32 +36,33 @@ export function generateNextBookingNumber(
 
 /**
  * Generate next sequential invoice number in the format:
- * INV + YYYY + MM + NN (starts at 01 for each new month/year)
- * Example: INV20261001, INV20261002
- * When month or year changes: INV20261101, INV20270101
+ * INV + YYYY + NNNNN (5-digit zero-padded sequence, starting at 00001 each year)
+ * Example: INV202600001, INV202600002
+ * When year changes: INV202700001
  */
 export function generateNextInvoiceNumber(
   existingBookings: { invoiceNumber?: string }[] = [],
   targetDate: Date = new Date()
 ): string {
   const year = targetDate.getFullYear();
-  const month = String(targetDate.getMonth() + 1).padStart(2, "0");
-  const prefix = `INV${year}${month}`;
+  const prefix = `INV${year}`;
 
   let maxSeq = 0;
 
   for (const b of existingBookings) {
     if (b.invoiceNumber && b.invoiceNumber.startsWith(prefix)) {
       const rest = b.invoiceNumber.slice(prefix.length);
-      const parsed = parseInt(rest, 10);
-      if (!isNaN(parsed) && parsed > maxSeq) {
-        maxSeq = parsed;
+      if (/^\d{5,}$/.test(rest)) {
+        const parsed = parseInt(rest, 10);
+        if (!isNaN(parsed) && parsed > maxSeq) {
+          maxSeq = parsed;
+        }
       }
     }
   }
 
   const nextSeq = maxSeq + 1;
-  const seqStr = String(nextSeq).padStart(2, "0");
+  const seqStr = String(nextSeq).padStart(5, "0");
   return `${prefix}${seqStr}`;
 }
 

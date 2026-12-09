@@ -2189,7 +2189,7 @@ export default function BookingsPage() {
   };
 
   // -------------------------------------------------------------------------
-  // Generate Tax Invoice with sequential numbering: INV + YYYY + MM + NN
+  // Generate Tax Invoice with sequential numbering: INV + YYYY + NNNNN
   // -------------------------------------------------------------------------
   const handleGenerateInvoice = async (bookingItem: BookingRecord) => {
     // If invoice is already generated, simply view it
@@ -2200,7 +2200,19 @@ export default function BookingsPage() {
 
     setIsAllocatingInvoice(true);
     try {
-      const nextInvNum = generateNextInvoiceNumber(bookings, new Date());
+      let allBookingsForInv: { invoiceNumber?: string }[] = bookings;
+      try {
+        const snap = await getDocs(collection(db, "bookings"));
+        const fresh = snap.docs.map((d) => ({
+          invoiceNumber: d.data()?.invoiceNumber as string | undefined,
+        }));
+        if (fresh.length > 0) {
+          allBookingsForInv = [...bookings, ...fresh];
+        }
+      } catch (seqErr) {
+        console.warn("Could not fetch latest bookings for invoice sequence, using local state:", seqErr);
+      }
+      const nextInvNum = generateNextInvoiceNumber(allBookingsForInv, new Date());
       const nowIso = new Date().toISOString();
 
       await updateDoc(doc(db, "bookings", bookingItem.id), {
@@ -2276,7 +2288,19 @@ export default function BookingsPage() {
       let invNo = bookingItem.invoiceNumber;
       let invDate = bookingItem.invoiceDate || new Date().toISOString();
       if (!invNo) {
-        invNo = generateNextInvoiceNumber(bookings, new Date());
+        let allBookingsForInv: { invoiceNumber?: string }[] = bookings;
+        try {
+          const snap = await getDocs(collection(db, "bookings"));
+          const fresh = snap.docs.map((d) => ({
+            invoiceNumber: d.data()?.invoiceNumber as string | undefined,
+          }));
+          if (fresh.length > 0) {
+            allBookingsForInv = [...bookings, ...fresh];
+          }
+        } catch (seqErr) {
+          console.warn("Could not fetch latest bookings for invoice sequence, using local state:", seqErr);
+        }
+        invNo = generateNextInvoiceNumber(allBookingsForInv, new Date());
       }
 
       const closedRecord: BookingRecord = {
