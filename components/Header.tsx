@@ -102,24 +102,24 @@ export function Header({ onOpenMobile }: HeaderProps) {
         </button>
 
         {/* Store / Hub Switcher */}
-        <button
+        {/* <button
           type="button"
           className="hidden sm:inline-flex items-center gap-2 h-[34px] max-h-[34px] px-3 rounded-[6px] border border-slate-200 bg-slate-50/70 hover:bg-slate-100/70 text-xs font-normal text-slate-700 transition"
         >
           <span className="w-1.5 h-1.5 rounded-[2px] bg-[#f16623]"></span>
           <span>Store 1</span>
           <ChevronDown className="w-3.5 h-3.5 text-slate-400 ml-0.5" />
-        </button>
+        </button> */}
 
         {/* Connect Printer Button */}
-        <button
+        {/* <button
           type="button"
           className="hidden md:inline-flex items-center gap-2 h-[34px] max-h-[34px] px-3 rounded-[6px] border border-slate-200 bg-slate-50/70 hover:bg-slate-100/70 text-xs font-normal text-slate-700 transition"
         >
           <span className="w-1.5 h-1.5 rounded-[2px] bg-slate-400"></span>
           <Printer className="w-3.5 h-3.5 text-slate-500" />
           <span>Connect Printer</span>
-        </button>
+        </button> */}
 
         {/* User Profile Component */}
         <div

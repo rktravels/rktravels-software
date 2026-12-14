@@ -110,7 +110,6 @@ export interface DayRentParticulars {
   fuelMileage: Record<string, number | string>;
   driverBata12Hrs: Record<string, number | string>;
   driverBata24Hrs: Record<string, number | string>;
-  nightHaltPerNight: Record<string, number | string>;
 }
 
 export interface DayRentDutyConfig {
@@ -124,7 +123,6 @@ export interface OutstationParticulars {
   baseKmSlab: Record<string, number | string>;
   perKmCharge: Record<string, number | string>;
   driverBataPerDay: Record<string, number | string>;
-  nightHaltPerNight: Record<string, number | string>;
 }
 
 export interface OutstationDutyConfig {
@@ -255,7 +253,6 @@ export default function TariffsPage() {
     fuelMileage: {},
     driverBata12Hrs: {},
     driverBata24Hrs: {},
-    nightHaltPerNight: {},
   });
   const [dayRentFuelConfig, setDayRentFuelConfig] = useState<FuelChargesConfig>(
     DEFAULT_EXCLUSIVE_FUEL_CHARGES_CONFIG
@@ -267,7 +264,6 @@ export default function TariffsPage() {
     baseKmSlab: {},
     perKmCharge: {},
     driverBataPerDay: {},
-    nightHaltPerNight: {},
   });
   const [outstationFuelConfig, setOutstationFuelConfig] = useState<FuelChargesConfig>(
     DEFAULT_FUEL_CHARGES_CONFIG
@@ -674,7 +670,6 @@ interface CompanyOptionItem {
       fuelMileage: { "SEDAN (A/C)": 16, "INNOVA (A/C)": 12, "CRYSTA (A/C)": 11, "HYCROSS (A/C)": 14 },
       driverBata12Hrs: { "SEDAN (A/C)": 300, "INNOVA (A/C)": 350, "CRYSTA (A/C)": 400, "HYCROSS (A/C)": 450 },
       driverBata24Hrs: { "SEDAN (A/C)": 500, "INNOVA (A/C)": 600, "CRYSTA (A/C)": 700, "HYCROSS (A/C)": 800 },
-      nightHaltPerNight: { "SEDAN (A/C)": 300, "INNOVA (A/C)": 350, "CRYSTA (A/C)": 400, "HYCROSS (A/C)": 450 },
     });
 
     // Outstation
@@ -683,7 +678,6 @@ interface CompanyOptionItem {
       baseKmSlab: { "SEDAN (A/C)": 350, "INNOVA (A/C)": 450, "CRYSTA (A/C)": 450, "HYCROSS (A/C)": 450 },
       perKmCharge: { "SEDAN (A/C)": 13, "INNOVA (A/C)": 18, "CRYSTA (A/C)": 20, "HYCROSS (A/C)": 24 },
       driverBataPerDay: { "SEDAN (A/C)": 500, "INNOVA (A/C)": 700, "CRYSTA (A/C)": 700, "HYCROSS (A/C)": 800 },
-      nightHaltPerNight: { "SEDAN (A/C)": 250, "INNOVA (A/C)": 250, "CRYSTA (A/C)": 250, "HYCROSS (A/C)": 300 },
     });
 
     setFeedback({
@@ -845,14 +839,28 @@ interface CompanyOptionItem {
     // Day Rent
     if (tariff.dayRentDuty) {
       setOfferDayRent(tariff.dayRentDuty.enabled ?? true);
-      if (tariff.dayRentDuty.rates) setDayRentRates(tariff.dayRentDuty.rates);
+      if (tariff.dayRentDuty.rates) {
+        setDayRentRates({
+          dayRent12Hrs: tariff.dayRentDuty.rates.dayRent12Hrs || {},
+          dayRent24Hrs: tariff.dayRentDuty.rates.dayRent24Hrs || {},
+          fuelMileage: tariff.dayRentDuty.rates.fuelMileage || {},
+          driverBata12Hrs: tariff.dayRentDuty.rates.driverBata12Hrs || {},
+          driverBata24Hrs: tariff.dayRentDuty.rates.driverBata24Hrs || {},
+        });
+      }
       setDayRentFuelConfig(tariff.dayRentDuty.fuelConfig || DEFAULT_EXCLUSIVE_FUEL_CHARGES_CONFIG);
     }
 
     // Outstation
     if (tariff.outstationDuty) {
       setOfferOutstation(tariff.outstationDuty.enabled ?? true);
-      if (tariff.outstationDuty.rates) setOutstationRates(tariff.outstationDuty.rates);
+      if (tariff.outstationDuty.rates) {
+        setOutstationRates({
+          baseKmSlab: tariff.outstationDuty.rates.baseKmSlab || {},
+          perKmCharge: tariff.outstationDuty.rates.perKmCharge || {},
+          driverBataPerDay: tariff.outstationDuty.rates.driverBataPerDay || {},
+        });
+      }
       setOutstationFuelConfig(tariff.outstationDuty.fuelConfig || DEFAULT_FUEL_CHARGES_CONFIG);
     }
 
@@ -889,10 +897,10 @@ interface CompanyOptionItem {
     setRailwayRates({ includedHours: {}, includedKm: {}, fare: {}, waitingPerHour: {}, extraPerKm: {} });
     setPickupDropFuelConfig(DEFAULT_FUEL_CHARGES_CONFIG);
     setOfferDayRent(false);
-    setDayRentRates({ dayRent12Hrs: {}, dayRent24Hrs: {}, fuelMileage: {}, driverBata12Hrs: {}, driverBata24Hrs: {}, nightHaltPerNight: {} });
+    setDayRentRates({ dayRent12Hrs: {}, dayRent24Hrs: {}, fuelMileage: {}, driverBata12Hrs: {}, driverBata24Hrs: {} });
     setDayRentFuelConfig(DEFAULT_EXCLUSIVE_FUEL_CHARGES_CONFIG);
     setOfferOutstation(false);
-    setOutstationRates({ baseKmSlab: {}, perKmCharge: {}, driverBataPerDay: {}, nightHaltPerNight: {} });
+    setOutstationRates({ baseKmSlab: {}, perKmCharge: {}, driverBataPerDay: {} });
     setOutstationFuelConfig(DEFAULT_FUEL_CHARGES_CONFIG);
     setOfferActivityLog(false);
     setIsCustomCompany(false);
@@ -2429,22 +2437,6 @@ interface CompanyOptionItem {
                             </td>
                           ))}
                         </tr>
-                        <tr className="hover:bg-slate-50/60 transition-colors">
-                          <td className="py-2 px-3.5 text-slate-700 font-normal">Night Halt per Night ₹</td>
-                          {selectedCategories.map((cat) => (
-                            <td key={cat} className="py-2 px-3 text-right">
-                              <input
-                                type="number"
-                                min="0"
-                                value={dayRentRates.nightHaltPerNight[cat] ?? ""}
-                                onChange={(e) => updateDayRentRate("nightHaltPerNight", cat, e.target.value)}
-                                onWheel={(e) => (e.target as HTMLElement).blur()}
-                                className="w-full max-w-[120px] h-[30px] max-h-[34px] px-2 text-right text-xs bg-white border border-slate-200 rounded-[4px] text-slate-900 focus:outline-none focus:border-[#f16623] font-mono [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                                placeholder="0"
-                              />
-                            </td>
-                          ))}
-                        </tr>
                       </tbody>
                     </table>
                   </div>
@@ -2543,24 +2535,6 @@ interface CompanyOptionItem {
                                 min="0"
                                 value={outstationRates.driverBataPerDay[cat] ?? ""}
                                 onChange={(e) => updateOutstationRate("driverBataPerDay", cat, e.target.value)}
-                                onWheel={(e) => (e.target as HTMLElement).blur()}
-                                className="w-full max-w-[120px] h-[30px] max-h-[34px] px-2 text-right text-xs bg-white border border-slate-200 rounded-[4px] text-slate-900 focus:outline-none focus:border-[#f16623] font-mono [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                                placeholder="0"
-                              />
-                            </td>
-                          ))}
-                        </tr>
-
-                        {/* Night Halt per Night ₹ */}
-                        <tr className="hover:bg-slate-50/60 transition-colors">
-                          <td className="py-2 px-3.5 text-slate-700 font-normal">Night Halt per Night ₹</td>
-                          {selectedCategories.map((cat) => (
-                            <td key={cat} className="py-2 px-3 text-right">
-                              <input
-                                type="number"
-                                min="0"
-                                value={outstationRates.nightHaltPerNight[cat] ?? ""}
-                                onChange={(e) => updateOutstationRate("nightHaltPerNight", cat, e.target.value)}
                                 onWheel={(e) => (e.target as HTMLElement).blur()}
                                 className="w-full max-w-[120px] h-[30px] max-h-[34px] px-2 text-right text-xs bg-white border border-slate-200 rounded-[4px] text-slate-900 focus:outline-none focus:border-[#f16623] font-mono [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                                 placeholder="0"

@@ -1394,7 +1394,7 @@ export default function BookingsPage() {
     let extraKmRate = 0;
     let extraHoursRate = 0;
     let driverBataCost = 0;
-    let nightHaltCost = 0;
+    const nightHaltCost = 0;
 
     const cat = selectedVehicleCategory;
 
@@ -1465,7 +1465,6 @@ export default function BookingsPage() {
 
           baseFare = dailyBaseFare * daysCount;
           driverBataCost = dailyBata * daysCount;
-          nightHaltCost = (Number(drRates.nightHaltPerNight?.[cat]) || 0) * Math.max(0, daysCount - 1);
         }
       } else if (selectedTariffType === "Outstation") {
         const osRates = activeCompanyTariff.outstationDuty?.rates;
@@ -1486,7 +1485,6 @@ export default function BookingsPage() {
           includedKm = slabKm;
           extraKmRate = perKm;
           driverBataCost = (Number(osRates.driverBataPerDay?.[cat]) || 0) * daysCount;
-          nightHaltCost = (Number(osRates.nightHaltPerNight?.[cat]) || 0) * Math.max(0, daysCount - 1);
         }
       }
     }

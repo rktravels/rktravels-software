@@ -105,7 +105,6 @@ export interface DayRentParticulars {
   fuelMileage: Record<string, number | string>;
   driverBata12Hrs: Record<string, number | string>;
   driverBata24Hrs: Record<string, number | string>;
-  nightHaltPerNight: Record<string, number | string>;
 }
 
 export interface DayRentDutyConfig {
@@ -119,7 +118,6 @@ export interface OutstationParticulars {
   baseKmSlab: Record<string, number | string>;
   perKmCharge: Record<string, number | string>;
   driverBataPerDay: Record<string, number | string>;
-  nightHaltPerNight: Record<string, number | string>;
 }
 
 export interface OutstationDutyConfig {
@@ -248,7 +246,6 @@ export default function CustomerTariffsPage() {
     fuelMileage: {},
     driverBata12Hrs: {},
     driverBata24Hrs: {},
-    nightHaltPerNight: {},
   });
   const [dayRentFuelConfig, setDayRentFuelConfig] = useState<FuelChargesConfig>(
     DEFAULT_EXCLUSIVE_FUEL_CHARGES_CONFIG
@@ -260,7 +257,6 @@ export default function CustomerTariffsPage() {
     baseKmSlab: {},
     perKmCharge: {},
     driverBataPerDay: {},
-    nightHaltPerNight: {},
   });
   const [outstationFuelConfig, setOutstationFuelConfig] = useState<FuelChargesConfig>(
     DEFAULT_FUEL_CHARGES_CONFIG
@@ -380,7 +376,6 @@ export default function CustomerTariffsPage() {
                   fuelMileage: {},
                   driverBata12Hrs: {},
                   driverBata24Hrs: {},
-                  nightHaltPerNight: {},
                 },
               },
               outstationDuty: data.outstationDuty || {
@@ -389,7 +384,6 @@ export default function CustomerTariffsPage() {
                   baseKmSlab: {},
                   perKmCharge: {},
                   driverBataPerDay: {},
-                  nightHaltPerNight: {},
                 },
               },
               planName: data.planName,
@@ -540,7 +534,6 @@ export default function CustomerTariffsPage() {
       fuelMileage: { "SEDAN (A/C)": 14, "INNOVA (A/C)": 10, "CRYSTA (A/C)": 9, "HYCROSS (A/C)": 12 },
       driverBata12Hrs: { "SEDAN (A/C)": 300, "INNOVA (A/C)": 400, "CRYSTA (A/C)": 450, "HYCROSS (A/C)": 500 },
       driverBata24Hrs: { "SEDAN (A/C)": 500, "INNOVA (A/C)": 600, "CRYSTA (A/C)": 700, "HYCROSS (A/C)": 800 },
-      nightHaltPerNight: { "SEDAN (A/C)": 400, "INNOVA (A/C)": 500, "CRYSTA (A/C)": 600, "HYCROSS (A/C)": 700 },
     });
 
     // Outstation
@@ -549,7 +542,6 @@ export default function CustomerTariffsPage() {
       baseKmSlab: { "SEDAN (A/C)": 300, "INNOVA (A/C)": 300, "CRYSTA (A/C)": 300, "HYCROSS (A/C)": 300 },
       perKmCharge: { "SEDAN (A/C)": 13, "INNOVA (A/C)": 18, "CRYSTA (A/C)": 21, "HYCROSS (A/C)": 25 },
       driverBataPerDay: { "SEDAN (A/C)": 400, "INNOVA (A/C)": 500, "CRYSTA (A/C)": 600, "HYCROSS (A/C)": 700 },
-      nightHaltPerNight: { "SEDAN (A/C)": 400, "INNOVA (A/C)": 500, "CRYSTA (A/C)": 600, "HYCROSS (A/C)": 700 },
     });
   };
 
@@ -716,27 +708,21 @@ export default function CustomerTariffsPage() {
 
       // Day Rent
       setOfferDayRent(defaultTariff.dayRentDuty?.enabled !== false);
-      setDayRentRates(
-        defaultTariff.dayRentDuty?.rates || {
-          dayRent12Hrs: {},
-          dayRent24Hrs: {},
-          fuelMileage: {},
-          driverBata12Hrs: {},
-          driverBata24Hrs: {},
-          nightHaltPerNight: {},
-        }
-      );
+      setDayRentRates({
+        dayRent12Hrs: defaultTariff.dayRentDuty?.rates?.dayRent12Hrs || {},
+        dayRent24Hrs: defaultTariff.dayRentDuty?.rates?.dayRent24Hrs || {},
+        fuelMileage: defaultTariff.dayRentDuty?.rates?.fuelMileage || {},
+        driverBata12Hrs: defaultTariff.dayRentDuty?.rates?.driverBata12Hrs || {},
+        driverBata24Hrs: defaultTariff.dayRentDuty?.rates?.driverBata24Hrs || {},
+      });
 
       // Outstation
       setOfferOutstation(defaultTariff.outstationDuty?.enabled !== false);
-      setOutstationRates(
-        defaultTariff.outstationDuty?.rates || {
-          baseKmSlab: {},
-          perKmCharge: {},
-          driverBataPerDay: {},
-          nightHaltPerNight: {},
-        }
-      );
+      setOutstationRates({
+        baseKmSlab: defaultTariff.outstationDuty?.rates?.baseKmSlab || {},
+        perKmCharge: defaultTariff.outstationDuty?.rates?.perKmCharge || {},
+        driverBataPerDay: defaultTariff.outstationDuty?.rates?.driverBataPerDay || {},
+      });
 
       // Fuel Configurations (Day Rent is Exclusive by default)
       setLocalFuelConfig(defaultTariff.localDuty?.fuelConfig || DEFAULT_FUEL_CHARGES_CONFIG);
@@ -849,7 +835,6 @@ export default function CustomerTariffsPage() {
             fuelMileage: { "SEDAN (A/C)": 14, "INNOVA (A/C)": 10, "CRYSTA (A/C)": 9, "HYCROSS (A/C)": 12 },
             driverBata12Hrs: { "SEDAN (A/C)": 300, "INNOVA (A/C)": 400, "CRYSTA (A/C)": 450, "HYCROSS (A/C)": 500 },
             driverBata24Hrs: { "SEDAN (A/C)": 500, "INNOVA (A/C)": 600, "CRYSTA (A/C)": 700, "HYCROSS (A/C)": 800 },
-            nightHaltPerNight: { "SEDAN (A/C)": 400, "INNOVA (A/C)": 500, "CRYSTA (A/C)": 600, "HYCROSS (A/C)": 700 },
           },
           fuelConfig: DEFAULT_EXCLUSIVE_FUEL_CHARGES_CONFIG,
         },
@@ -860,7 +845,6 @@ export default function CustomerTariffsPage() {
             baseKmSlab: { "SEDAN (A/C)": 300, "INNOVA (A/C)": 300, "CRYSTA (A/C)": 300, "HYCROSS (A/C)": 300 },
             perKmCharge: { "SEDAN (A/C)": 13, "INNOVA (A/C)": 18, "CRYSTA (A/C)": 21, "HYCROSS (A/C)": 25 },
             driverBataPerDay: { "SEDAN (A/C)": 400, "INNOVA (A/C)": 500, "CRYSTA (A/C)": 600, "HYCROSS (A/C)": 700 },
-            nightHaltPerNight: { "SEDAN (A/C)": 400, "INNOVA (A/C)": 500, "CRYSTA (A/C)": 600, "HYCROSS (A/C)": 700 },
           },
         },
         planName: "Default Customer Tariff",
@@ -1457,14 +1441,6 @@ export default function CustomerTariffsPage() {
                           </td>
                         ))}
                       </tr>
-                      <tr>
-                        <td className="py-2 px-3 text-slate-600">Night Halt Per Night (₹)</td>
-                        {activeRateCategories.map((cat) => (
-                          <td key={cat} className="py-2 px-3 text-right font-mono text-slate-700">
-                            ₹{defaultTariff.dayRentDuty?.rates?.nightHaltPerNight?.[cat] || 0}
-                          </td>
-                        ))}
-                      </tr>
                     </tbody>
                   </table>
                 </div>
@@ -1479,7 +1455,7 @@ export default function CustomerTariffsPage() {
                     <MapPin className="w-3.5 h-3.5 text-[#f16623]" />
                     <span>Outstation Long Distance Particulars</span>
                   </h3>
-                  <span className="text-[11px] text-slate-400">Base slab, per-km rate &amp; night halts</span>
+                  <span className="text-[11px] text-slate-400">Base slab, per-km rate &amp; driver bata</span>
                 </div>
 
                 <div className="border border-slate-200 rounded-[6px] overflow-x-auto">
@@ -1516,14 +1492,6 @@ export default function CustomerTariffsPage() {
                         {activeRateCategories.map((cat) => (
                           <td key={cat} className="py-2 px-3 text-right font-mono text-slate-700">
                             ₹{defaultTariff.outstationDuty?.rates?.driverBataPerDay?.[cat] || 0}
-                          </td>
-                        ))}
-                      </tr>
-                      <tr>
-                        <td className="py-2 px-3 text-slate-600">Night Halt Per Night (₹)</td>
-                        {activeRateCategories.map((cat) => (
-                          <td key={cat} className="py-2 px-3 text-right font-mono text-slate-700">
-                            ₹{defaultTariff.outstationDuty?.rates?.nightHaltPerNight?.[cat] || 0}
                           </td>
                         ))}
                       </tr>
@@ -2350,20 +2318,6 @@ export default function CustomerTariffsPage() {
                         </td>
                       ))}
                     </tr>
-                    <tr>
-                      <td className="py-1.5 px-2 text-slate-600">Night Halt Per Night (₹)</td>
-                      {selectedCategories.map((c) => (
-                        <td key={c} className="py-1.5 px-2 text-right">
-                          <input
-                            type="number"
-                            placeholder="0"
-                            value={dayRentRates.nightHaltPerNight?.[c] ?? ""}
-                            onChange={(e) => updateDayRentRate("nightHaltPerNight", c, e.target.value)}
-                            className="w-24 h-[28px] max-h-[34px] text-right px-2 bg-slate-50 border border-slate-200 rounded-[4px] focus:outline-none focus:border-[#f16623] focus:bg-white font-mono text-xs"
-                          />
-                        </td>
-                      ))}
-                    </tr>
                   </tbody>
                 </table>
               </div>
@@ -2445,20 +2399,6 @@ export default function CustomerTariffsPage() {
                             placeholder="0"
                             value={outstationRates.driverBataPerDay?.[c] ?? ""}
                             onChange={(e) => updateOutstationRate("driverBataPerDay", c, e.target.value)}
-                            className="w-24 h-[28px] max-h-[34px] text-right px-2 bg-slate-50 border border-slate-200 rounded-[4px] focus:outline-none focus:border-[#f16623] focus:bg-white font-mono text-xs"
-                          />
-                        </td>
-                      ))}
-                    </tr>
-                    <tr>
-                      <td className="py-1.5 px-2 text-slate-600">Night Halt Per Night (₹)</td>
-                      {selectedCategories.map((c) => (
-                        <td key={c} className="py-1.5 px-2 text-right">
-                          <input
-                            type="number"
-                            placeholder="0"
-                            value={outstationRates.nightHaltPerNight?.[c] ?? ""}
-                            onChange={(e) => updateOutstationRate("nightHaltPerNight", c, e.target.value)}
                             className="w-24 h-[28px] max-h-[34px] text-right px-2 bg-slate-50 border border-slate-200 rounded-[4px] focus:outline-none focus:border-[#f16623] focus:bg-white font-mono text-xs"
                           />
                         </td>
