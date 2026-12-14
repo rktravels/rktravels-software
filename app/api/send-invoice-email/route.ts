@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import nodemailer from "nodemailer";
 import { generateInvoicePdf } from "@/lib/invoice-pdf-generator";
+import {
+  fetchInvoiceDisplaySettings,
+  mergeInvoiceDisplaySettings,
+} from "@/lib/invoice-settings";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -32,6 +36,7 @@ export async function POST(req: NextRequest) {
       booking,
       entityData,
       companyData,
+      invoiceSettings: bodyInvoiceSettings,
       recipientEmail,
       emailSubject,
       emailMessage,
@@ -84,11 +89,16 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    const resolvedInvoiceSettings = bodyInvoiceSettings
+      ? mergeInvoiceDisplaySettings(bodyInvoiceSettings)
+      : await fetchInvoiceDisplaySettings();
+
     // 1. Generate the Tax Invoice PDF attachment
     const pdfBuffer = await generateInvoicePdf({
       booking,
       entityData: finalEntityData,
       companyData: safeCompanyData,
+      invoiceSettings: resolvedInvoiceSettings,
       includeSignature: Boolean(body.includeSignature ?? booking.isClosed),
     });
 

@@ -2,11 +2,16 @@ import puppeteer from "puppeteer-core";
 import { jsPDF } from "jspdf";
 import fs from "fs";
 import path from "path";
+import {
+  type InvoiceDisplaySettings,
+  mergeInvoiceDisplaySettings,
+} from "./invoice-settings";
 
 export interface InvoicePdfParams {
   booking: any;
   entityData?: any;
   companyData?: any;
+  invoiceSettings?: Partial<InvoiceDisplaySettings> | null;
   includeSignature?: boolean;
   qrImageUrl?: string;
 }
@@ -95,9 +100,11 @@ function computeInvoiceData({
   booking,
   entityData = {},
   companyData = {},
+  invoiceSettings: settingsInput,
   includeSignature,
   qrImageUrl: customQrImageUrl,
 }: InvoicePdfParams) {
+  const settings = mergeInvoiceDisplaySettings(settingsInput);
   const shouldShowSignature = Boolean(
     includeSignature !== undefined ? includeSignature : booking?.isClosed
   );
@@ -231,22 +238,24 @@ function computeInvoiceData({
   let itemCounter = 1;
 
   const baseFare = num(booking.baseFare) || 4000;
-  let baseDesc = `${booking.tariffType || "Local"}`;
-  if (booking.tariffPackageName) {
-    baseDesc += ` (${booking.tariffPackageName})`;
-  } else if (booking.tariffType === "Local" || !booking.tariffType) {
-    baseDesc += " (8 HOURS 80 KM)";
+  if (settings.showBaseFare) {
+    let baseDesc = `${booking.tariffType || "Local"}`;
+    if (booking.tariffPackageName) {
+      baseDesc += ` (${booking.tariffPackageName})`;
+    } else if (booking.tariffType === "Local" || !booking.tariffType) {
+      baseDesc += " (8 HOURS 80 KM)";
+    }
+    items.push({
+      num: itemCounter++,
+      description: baseDesc,
+      qty: 1,
+      rate: baseFare,
+      amount: baseFare,
+    });
   }
-  items.push({
-    num: itemCounter++,
-    description: baseDesc,
-    qty: 1,
-    rate: baseFare,
-    amount: baseFare,
-  });
 
   const extraHoursCost = num(booking.extraHoursCost);
-  if (extraHoursCost > 0) {
+  if (settings.showExtraHours && extraHoursCost > 0) {
     const rate = num(booking.extraHoursRate) || 250;
     const hours = Math.round(extraHoursCost / rate);
     items.push({
@@ -259,7 +268,7 @@ function computeInvoiceData({
   }
 
   const extraKmCost = num(booking.extraKmCost);
-  if (extraKmCost > 0) {
+  if (settings.showExtraKm && extraKmCost > 0) {
     const rate = num(booking.extraKmRate) || 20;
     const km = Math.round(extraKmCost / rate);
     items.push({
@@ -272,7 +281,7 @@ function computeInvoiceData({
   }
 
   const driverBataCost = num(booking.driverBataCost);
-  if (driverBataCost > 0) {
+  if (settings.showDriverBata && driverBataCost > 0) {
     items.push({
       num: itemCounter++,
       description: "Driver Bata",
@@ -283,7 +292,7 @@ function computeInvoiceData({
   }
 
   const nightHaltCost = num(booking.nightHaltCost) || num(booking.nightHalt);
-  if (nightHaltCost > 0) {
+  if (settings.showNightHalt && nightHaltCost > 0) {
     items.push({
       num: itemCounter++,
       description: "Night Halt",
@@ -294,6 +303,7 @@ function computeInvoiceData({
   }
 
   if (
+    settings.showFuelCharges &&
     booking.showFuelInInvoice &&
     (booking.fuelChargesCost || booking.fuelRatePerKm || booking.fuelPricePerLitre)
   ) {
@@ -316,17 +326,19 @@ function computeInvoiceData({
       desc = `Petrol / Fuel Charges (${totalKm}km)`;
     }
 
-    items.push({
-      num: itemCounter++,
-      description: desc,
-      qty: 1,
-      rate: fuelAmount,
-      amount: fuelAmount,
-    });
+    if (fuelAmount > 0) {
+      items.push({
+        num: itemCounter++,
+        description: desc,
+        qty: 1,
+        rate: fuelAmount,
+        amount: fuelAmount,
+      });
+    }
   }
 
   const tollsCost = num(booking.tolls);
-  if (tollsCost > 0) {
+  if (settings.showTolls && tollsCost > 0) {
     items.push({
       num: itemCounter++,
       description: "Tolls",
@@ -337,7 +349,7 @@ function computeInvoiceData({
   }
 
   const parkingCost = num(booking.parking);
-  if (parkingCost > 0) {
+  if (settings.showParking && parkingCost > 0) {
     items.push({
       num: itemCounter++,
       description: "Parking",
@@ -347,28 +359,48 @@ function computeInvoiceData({
     });
   }
 
-  const otherPassThrough =
-    num(booking.statePermit) +
-    num(booking.interstateEntryTax) +
-    num(booking.meals);
-  if (otherPassThrough > 0) {
+  const statePermitCost = num(booking.statePermit);
+  if (settings.showStatePermit && statePermitCost > 0) {
     items.push({
       num: itemCounter++,
-      description: "State Permit & Entry Charges",
+      description: "State Permit",
       qty: 1,
-      rate: otherPassThrough,
-      amount: otherPassThrough,
+      rate: statePermitCost,
+      amount: statePermitCost,
+    });
+  }
+
+  const mealsCost = num(booking.meals);
+  if (settings.showMeals && mealsCost > 0) {
+    items.push({
+      num: itemCounter++,
+      description: "Meals",
+      qty: 1,
+      rate: mealsCost,
+      amount: mealsCost,
+    });
+  }
+
+  const entryTaxCost = num(booking.interstateEntryTax);
+  if (settings.showInterstateEntryTax && entryTaxCost > 0) {
+    items.push({
+      num: itemCounter++,
+      description: "Interstate Entry Tax",
+      qty: 1,
+      rate: entryTaxCost,
+      amount: entryTaxCost,
     });
   }
 
   const subtotalAmount = items.reduce((sum, i) => sum + num(i.amount), 0);
-  const discountAmount = Math.max(0, num(booking.discount));
+  const discountAmount = settings.showDiscount ? Math.max(0, num(booking.discount)) : 0;
   const totalInvoiceAmount = Math.max(0, subtotalAmount - discountAmount);
-  const advancePaid = num(booking.customerAdvance);
+  const advancePaid = settings.showAdvancePaid ? num(booking.customerAdvance) : 0;
   const balancePayable = Math.max(0, totalInvoiceAmount - advancePaid);
   const amountInWords = numberToWordsINR(totalInvoiceAmount);
 
   return {
+    settings,
     shouldShowSignature,
     supplierName,
     supplierAddress,
@@ -406,6 +438,7 @@ function computeInvoiceData({
 export function buildInvoiceHtml(params: InvoicePdfParams): string {
   const { entityData = {} } = params;
   const {
+    settings,
     shouldShowSignature,
     supplierName,
     supplierAddress,
@@ -834,13 +867,17 @@ export function buildInvoiceHtml(params: InvoicePdfParams): string {
     <div class="header" style="padding-top: 16px;">
       <div>
         ${
-          supplierLogoUrl
+          settings.showEntityLogo && supplierLogoUrl
             ? `<img src="${supplierLogoUrl}" alt="${supplierName}" style="height: 44px; max-width: 170px; object-fit: contain; margin-bottom: 4px; display: block;" />`
             : ""
         }
         <div class="supplier-name">${supplierName}</div>
-        <div class="supplier-address">${supplierAddress}</div>
-        <div class="supplier-contact">${supplierEmail}&nbsp;&middot;&nbsp;${supplierPhone}</div>
+        ${
+          settings.showEntityAddress
+            ? `<div class="supplier-address">${supplierAddress}</div>
+        <div class="supplier-contact">${supplierEmail}&nbsp;&middot;&nbsp;${supplierPhone}</div>`
+            : ""
+        }
       </div>
       <div>
         <div class="invoice-title">INVOICE</div>
@@ -853,15 +890,17 @@ export function buildInvoiceHtml(params: InvoicePdfParams): string {
     <hr class="hr-main" />
 
     <!-- 2. Side-by-Side Cards -->
-    <div class="cards-row">
+    <div class="cards-row" style="${settings.showTripDetailsCard ? "" : "grid-template-columns: 1fr;"}">
       <!-- BILL TO -->
       <div class="card">
         <div>
           <div class="card-title">BILL TO</div>
           <div class="bill-name">${billToName}</div>
-          <div class="bill-address">${billToAddress}</div>
+          ${settings.showBillToAddress ? `<div class="bill-address">${billToAddress}</div>` : ""}
         </div>
-        <div class="bill-meta">
+        ${
+          settings.showTravelerDetails
+            ? `<div class="bill-meta">
           <div class="flex-between">
             <span style="color:#64748b;">Traveler Name</span>
             <span style="color:#0f172a; font-weight:500;">${travelerName}</span>
@@ -874,24 +913,42 @@ export function buildInvoiceHtml(params: InvoicePdfParams): string {
                 </div>`
               : ""
           }
-        </div>
+        </div>`
+            : ""
+        }
       </div>
 
-      <!-- TRIP DETAILS -->
+      ${
+        settings.showTripDetailsCard
+          ? `<!-- TRIP DETAILS -->
       <div class="card">
         <div class="trip-header">TRIP DETAILS</div>
-        <div class="veh-duty">
-          <div>
+        ${
+          settings.showVehicle || settings.showDutyPeriod
+            ? `<div class="veh-duty">
+          ${
+            settings.showVehicle
+              ? `<div>
             <div class="sub-lbl">VEHICLE</div>
             <div class="veh-val">${vehicleDisplay}</div>
-          </div>
-          <div>
+          </div>`
+              : ""
+          }
+          ${
+            settings.showDutyPeriod
+              ? `<div>
             <div class="sub-lbl">DUTY PERIOD</div>
             <div class="duty-val">${dutyPeriodStr}</div>
-          </div>
-        </div>
+          </div>`
+              : ""
+          }
+        </div>`
+            : ""
+        }
 
-        <div class="badges-row">
+        ${
+          settings.showTripMetrics
+            ? `<div class="badges-row">
           <div class="badge">
             <div class="badge-num">${totalKm}</div>
             <div class="badge-lbl">TOTAL KM</div>
@@ -904,13 +961,23 @@ export function buildInvoiceHtml(params: InvoicePdfParams): string {
             <div class="badge-num">${totalDays}</div>
             <div class="badge-lbl">DAY</div>
           </div>
-        </div>
+        </div>`
+            : ""
+        }
 
-        <div class="odometer">Odometer <span style="color:#1e293b; font-weight:500;">${startKm}</span> → <span style="color:#1e293b; font-weight:500;">${endKm}</span></div>
-      </div>
+        ${
+          settings.showOdometer
+            ? `<div class="odometer">Odometer <span style="color:#1e293b; font-weight:500;">${startKm}</span> → <span style="color:#1e293b; font-weight:500;">${endKm}</span></div>`
+            : ""
+        }
+      </div>`
+          : ""
+      }
     </div>
 
-    <!-- 2b. Travelled Places -->
+    ${
+      settings.showTravelledPlaces
+        ? `<!-- 2b. Travelled Places -->
     <div class="travelled-box">
       <div class="card-title" style="color:#334155; margin-bottom: 5px;">TRAVELLED PLACES</div>
       <div>
@@ -921,7 +988,9 @@ export function buildInvoiceHtml(params: InvoicePdfParams): string {
           )
           .join("")}
       </div>
-    </div>
+    </div>`
+        : ""
+    }
 
     <!-- 3. Particulars Table -->
     <div class="table-box">
@@ -955,8 +1024,12 @@ export function buildInvoiceHtml(params: InvoicePdfParams): string {
     <!-- 4. Amount in Words & Total -->
     <div class="totals-row">
       <div class="words-box">
-        <div class="card-title">AMOUNT IN WORDS</div>
-        <div class="words-val">${amountInWords}</div>
+        ${
+          settings.showAmountInWords
+            ? `<div class="card-title">AMOUNT IN WORDS</div>
+        <div class="words-val">${amountInWords}</div>`
+            : ""
+        }
       </div>
       <div class="total-box">
         ${
@@ -994,9 +1067,13 @@ export function buildInvoiceHtml(params: InvoicePdfParams): string {
       </div>
     </div>
 
-    <!-- 5. Bank Details & Signature -->
+    ${
+      settings.showBankDetails || settings.showSignature
+        ? `<!-- 5. Bank Details & Signature -->
     <div class="footer-row">
-      <div class="bank-card">
+      ${
+        settings.showBankDetails
+          ? `<div class="bank-card">
         <div class="bank-info">
           <div class="card-title" style="margin-bottom: 5px;">BANK ACCOUNT DETAILS</div>
           <table>
@@ -1007,13 +1084,21 @@ export function buildInvoiceHtml(params: InvoicePdfParams): string {
             <tr><td>UPI ID</td><td style="color:#f16623;">${effectiveUpiId}</td></tr>
           </table>
         </div>
-        <div class="qr-container">
+        ${
+          settings.showPaymentQr
+            ? `<div class="qr-container">
           <img src="${qrImageUrl}" alt="Payment QR" class="qr-img" />
           <div class="qr-lbl">SCAN &amp; PAY</div>
-        </div>
-      </div>
+        </div>`
+            : ""
+        }
+      </div>`
+          : `<div></div>`
+      }
 
-      <div class="sig-wrap">
+      ${
+        settings.showSignature
+          ? `<div class="sig-wrap">
         <div class="sig-col">
         <div class="for-supplier">For ${supplierName}</div>
         <div class="stamp-container">
@@ -1042,13 +1127,21 @@ export function buildInvoiceHtml(params: InvoicePdfParams): string {
         </div>
         <div class="sig-line">Authorised Signatory</div>
       </div>
-      </div>
-    </div>
+      </div>`
+          : ""
+      }
+    </div>`
+        : ""
+    }
 
-    <!-- 6. Disclaimer -->
+    ${
+      settings.showDisclaimer
+        ? `<!-- 6. Disclaimer -->
     <div class="disclaimer">
       NOTE : THIS IS A SYSTEM GENERATED REPORT AND DOES NOT REQUIRE ANY SIGNATURE.
-    </div>
+    </div>`
+        : ""
+    }
 
   </div>
 </body>

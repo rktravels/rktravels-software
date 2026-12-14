@@ -6,6 +6,10 @@ import {
   numberToWordsINR,
   getStateCode,
 } from "@/lib/invoice-utils";
+import {
+  type InvoiceDisplaySettings,
+  mergeInvoiceDisplaySettings,
+} from "@/lib/invoice-settings";
 import type { InvoiceBookingData } from "@/components/TaxInvoiceModal";
 
 interface ParticularItem {
@@ -35,6 +39,7 @@ export interface TaxInvoiceSheetProps {
   booking: InvoiceBookingData | Record<string, unknown>;
   entityData?: Record<string, unknown> | null;
   companyData?: Record<string, unknown> | null;
+  invoiceSettings?: Partial<InvoiceDisplaySettings> | null;
   sheetId?: string;
   className?: string;
   showDraftWatermark?: boolean;
@@ -48,8 +53,10 @@ function str(val: unknown): string {
 export function computeTaxInvoiceMetrics(
   bookingInput: InvoiceBookingData | Record<string, unknown>,
   entityInput?: Record<string, unknown> | null,
-  companyInput?: Record<string, unknown> | null
+  companyInput?: Record<string, unknown> | null,
+  settingsInput?: Partial<InvoiceDisplaySettings> | null
 ) {
+  const settings = mergeInvoiceDisplaySettings(settingsInput);
   const booking = (bookingInput || {}) as InvoiceBookingData & Record<string, unknown>;
   const entityData = (entityInput || {}) as Record<string, unknown>;
   const companyData = (companyInput || {}) as Record<string, unknown>;
@@ -213,21 +220,23 @@ export function computeTaxInvoiceMetrics(
   let itemCounter = 1;
 
   const baseFare = Number(booking.baseFare) || 4000;
-  let baseDesc = `${booking.tariffType || "Local"}`;
-  if (booking.tariffPackageName) {
-    baseDesc += ` (${booking.tariffPackageName})`;
-  } else if (booking.tariffType === "Local") {
-    baseDesc += " (8 HOURS 80 KM base)";
+  if (settings.showBaseFare) {
+    let baseDesc = `${booking.tariffType || "Local"}`;
+    if (booking.tariffPackageName) {
+      baseDesc += ` (${booking.tariffPackageName})`;
+    } else if (booking.tariffType === "Local") {
+      baseDesc += " (8 HOURS 80 KM base)";
+    }
+    items.push({
+      num: itemCounter++,
+      description: baseDesc,
+      qty: 1,
+      rate: baseFare,
+      amount: baseFare,
+    });
   }
-  items.push({
-    num: itemCounter++,
-    description: baseDesc,
-    qty: 1,
-    rate: baseFare,
-    amount: baseFare,
-  });
 
-  if (Number(booking.extraHoursCost) > 0) {
+  if (settings.showExtraHours && Number(booking.extraHoursCost) > 0) {
     const cost = Number(booking.extraHoursCost);
     const rate = Number(booking.extraHoursRate) || 250;
     const hours = Math.round(cost / rate);
@@ -240,7 +249,7 @@ export function computeTaxInvoiceMetrics(
     });
   }
 
-  if (Number(booking.extraKmCost) > 0) {
+  if (settings.showExtraKm && Number(booking.extraKmCost) > 0) {
     const cost = Number(booking.extraKmCost);
     const rate = Number(booking.extraKmRate) || 20;
     const km = Math.round(cost / rate);
@@ -253,7 +262,7 @@ export function computeTaxInvoiceMetrics(
     });
   }
 
-  if (Number(booking.driverBataCost) > 0) {
+  if (settings.showDriverBata && Number(booking.driverBataCost) > 0) {
     const cost = Number(booking.driverBataCost);
     items.push({
       num: itemCounter++,
@@ -264,20 +273,22 @@ export function computeTaxInvoiceMetrics(
     });
   }
 
-  if (Number(booking.nightHaltCost) > 0 || Number((booking as Record<string, unknown>).nightHalt) > 0) {
-    const cost =
-      Number(booking.nightHaltCost) ||
-      Number((booking as Record<string, unknown>).nightHalt);
+  const nightHaltCombined =
+    Number(booking.nightHaltCost) ||
+    Number((booking as Record<string, unknown>).nightHalt) ||
+    0;
+  if (settings.showNightHalt && nightHaltCombined > 0) {
     items.push({
       num: itemCounter++,
       description: "Night Halt",
       qty: 1,
-      rate: cost,
-      amount: cost,
+      rate: nightHaltCombined,
+      amount: nightHaltCombined,
     });
   }
 
   if (
+    settings.showFuelCharges &&
     booking.showFuelInInvoice &&
     (booking.fuelChargesCost || booking.fuelRatePerKm || booking.fuelPricePerLitre)
   ) {
@@ -300,16 +311,18 @@ export function computeTaxInvoiceMetrics(
       desc = `Petrol / Fuel Charges (${totalKm}km)`;
     }
 
-    items.push({
-      num: itemCounter++,
-      description: desc,
-      qty: 1,
-      rate: fuelAmount,
-      amount: fuelAmount,
-    });
+    if (fuelAmount > 0) {
+      items.push({
+        num: itemCounter++,
+        description: desc,
+        qty: 1,
+        rate: fuelAmount,
+        amount: fuelAmount,
+      });
+    }
   }
 
-  if (Number(booking.tolls) > 0) {
+  if (settings.showTolls && Number(booking.tolls) > 0) {
     const cost = Number(booking.tolls);
     items.push({
       num: itemCounter++,
@@ -320,7 +333,7 @@ export function computeTaxInvoiceMetrics(
     });
   }
 
-  if (Number(booking.parking) > 0) {
+  if (settings.showParking && Number(booking.parking) > 0) {
     const cost = Number(booking.parking);
     items.push({
       num: itemCounter++,
@@ -331,39 +344,52 @@ export function computeTaxInvoiceMetrics(
     });
   }
 
-  const otherPassThrough =
-    (Number(booking.statePermit) || 0) +
-    (Number(booking.interstateEntryTax) || 0) +
-    (Number(booking.meals) || 0);
-  if (otherPassThrough > 0) {
+  if (settings.showStatePermit && Number(booking.statePermit) > 0) {
+    const cost = Number(booking.statePermit);
     items.push({
       num: itemCounter++,
-      description: "State Permit & Entry Charges",
+      description: "State Permit",
       qty: 1,
-      rate: otherPassThrough,
-      amount: otherPassThrough,
+      rate: cost,
+      amount: cost,
     });
   }
 
-  const isPassThroughItem = (desc: string) =>
-    desc === "Tolls" || desc === "Parking" || desc === "State Permit & Border Taxes";
+  if (settings.showMeals && Number(booking.meals) > 0) {
+    const cost = Number(booking.meals);
+    items.push({
+      num: itemCounter++,
+      description: "Meals",
+      qty: 1,
+      rate: cost,
+      amount: cost,
+    });
+  }
 
-  const tripSubtotal = items
-    .filter((i) => !isPassThroughItem(i.description))
-    .reduce((sum, i) => sum + i.amount, 0);
+  if (settings.showInterstateEntryTax && Number(booking.interstateEntryTax) > 0) {
+    const cost = Number(booking.interstateEntryTax);
+    items.push({
+      num: itemCounter++,
+      description: "Interstate Entry Tax",
+      qty: 1,
+      rate: cost,
+      amount: cost,
+    });
+  }
 
-  const passThroughSubtotal = items
-    .filter((i) => isPassThroughItem(i.description))
-    .reduce((sum, i) => sum + i.amount, 0);
-
-  const subtotalAmount = tripSubtotal + passThroughSubtotal;
-  const discountAmount = Math.max(0, Number(booking.discount) || 0);
+  const subtotalAmount = items.reduce((sum, i) => sum + i.amount, 0);
+  const discountAmount = settings.showDiscount
+    ? Math.max(0, Number(booking.discount) || 0)
+    : 0;
   const totalInvoiceAmount = Math.max(0, subtotalAmount - discountAmount);
-  const advancePaid = Number(booking.customerAdvance) || 0;
+  const advancePaid = settings.showAdvancePaid
+    ? Number(booking.customerAdvance) || 0
+    : 0;
   const balancePayable = Math.max(0, totalInvoiceAmount - advancePaid);
   const amountInWords = numberToWordsINR(totalInvoiceAmount);
 
   return {
+    settings,
     booking,
     isAllocated,
     billNo,
@@ -406,12 +432,14 @@ export function TaxInvoiceSheet({
   booking: bookingProp,
   entityData,
   companyData,
+  invoiceSettings,
   sheetId = "tax-invoice-printable-sheet",
   className = "",
   showDraftWatermark = true,
   hideSignaturePendingNote = false,
 }: TaxInvoiceSheetProps) {
   const {
+    settings,
     booking,
     isAllocated,
     billNo,
@@ -441,7 +469,7 @@ export function TaxInvoiceSheet({
     advancePaid,
     balancePayable,
     amountInWords,
-  } = computeTaxInvoiceMetrics(bookingProp, entityData, companyData);
+  } = computeTaxInvoiceMetrics(bookingProp, entityData, companyData, invoiceSettings);
 
   const entityLogoUrl = typeof entityData?.logoUrl === "string" ? entityData.logoUrl : "";
   const entitySignatureUrl =
@@ -455,7 +483,7 @@ export function TaxInvoiceSheet({
       {/* 1. Header: Left Company Branding, Right Tax Invoice Meta */}
       <div className="flex items-start justify-between gap-4 pt-2 sm:pt-4">
         <div className="space-y-0.5">
-          {entityLogoUrl && (
+          {settings.showEntityLogo && entityLogoUrl && (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={entityLogoUrl}
@@ -466,12 +494,16 @@ export function TaxInvoiceSheet({
           <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 uppercase">
             {supplierName}
           </h1>
-          <p className="text-[11px] text-slate-600 max-w-md leading-tight">
-            {supplierAddress}
-          </p>
-          <p className="text-[11px] text-slate-600">
-            {supplierEmail} · {supplierPhone}
-          </p>
+          {settings.showEntityAddress && (
+            <>
+              <p className="text-[11px] text-slate-600 max-w-md leading-tight">
+                {supplierAddress}
+              </p>
+              <p className="text-[11px] text-slate-600">
+                {supplierEmail} · {supplierPhone}
+              </p>
+            </>
+          )}
         </div>
 
         <div className="text-right shrink-0 space-y-0.5">
@@ -511,7 +543,11 @@ export function TaxInvoiceSheet({
       <hr className="border-t-[2.5px] border-slate-900 my-2" />
 
       {/* 2. Side-by-Side Cards: BILL TO and TRIP DETAILS */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 invoice-two-col gap-3 text-xs">
+      <div
+        className={`grid grid-cols-1 ${
+          settings.showTripDetailsCard ? "sm:grid-cols-2 print:grid-cols-2" : ""
+        } invoice-two-col gap-3 text-xs`}
+      >
         <div className="border border-slate-300 rounded-[4px] p-3 space-y-2 flex flex-col justify-between bg-white">
           <div>
             <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">
@@ -520,91 +556,108 @@ export function TaxInvoiceSheet({
             <h3 className="font-bold text-sm text-slate-900 uppercase mt-0.5">
               {billToName}
             </h3>
-            <p className="text-[11px] text-slate-600 leading-snug mt-1">
-              {billToAddress}
-            </p>
+            {settings.showBillToAddress && (
+              <p className="text-[11px] text-slate-600 leading-snug mt-1">
+                {billToAddress}
+              </p>
+            )}
           </div>
 
-          <div className="pt-2 border-t border-slate-100 text-[11px] space-y-0.5">
-            <div className="flex items-center justify-between">
-              <span className="text-slate-500">Traveler Name</span>
-              <span className="font-bold text-slate-900">
-                {booking.travelerName || booking.customerName}
+          {settings.showTravelerDetails && (
+            <div className="pt-2 border-t border-slate-100 text-[11px] space-y-0.5">
+              <div className="flex items-center justify-between">
+                <span className="text-slate-500">Traveler Name</span>
+                <span className="font-bold text-slate-900">
+                  {booking.travelerName || booking.customerName}
+                </span>
+              </div>
+              {booking.travelerMobile && (
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-500">Contact No</span>
+                  <span className="font-bold text-slate-900 font-mono">
+                    {booking.travelerMobile}
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {settings.showTripDetailsCard && (
+          <div className="border border-slate-300 rounded-[4px] p-3 space-y-2 bg-white">
+            <div className="flex items-center justify-between border-b border-slate-200 pb-1.5">
+              <span className="text-[10px] font-bold text-slate-700 uppercase tracking-wider">
+                TRIP DETAILS
               </span>
             </div>
-            {booking.travelerMobile && (
-              <div className="flex items-center justify-between">
-                <span className="text-slate-500">Contact No</span>
-                <span className="font-bold text-slate-900 font-mono">
-                  {booking.travelerMobile}
-                </span>
+
+            {(settings.showVehicle || settings.showDutyPeriod) && (
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                {settings.showVehicle && (
+                  <div>
+                    <span className="text-[9px] text-slate-400 uppercase font-semibold block">
+                      VEHICLE
+                    </span>
+                    <span className="font-black text-sm text-slate-900 font-mono tracking-tight block">
+                      {vehicleDisplay}
+                    </span>
+                  </div>
+                )}
+                {settings.showDutyPeriod && (
+                  <div>
+                    <span className="text-[9px] text-slate-400 uppercase font-semibold block">
+                      DUTY PERIOD
+                    </span>
+                    <span className="font-bold text-[11px] text-slate-900 block leading-tight">
+                      {dutyPeriodStr}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {settings.showTripMetrics && (
+              <div className="grid grid-cols-3 gap-1.5 pt-1">
+                <div className="border border-slate-200 rounded p-1.5 text-center bg-slate-50">
+                  <span className="font-black text-sm text-slate-900 font-mono block">
+                    {totalKm}
+                  </span>
+                  <span className="text-[9px] text-slate-400 uppercase font-semibold block">
+                    TOTAL KM
+                  </span>
+                </div>
+                <div className="border border-slate-200 rounded p-1.5 text-center bg-slate-50">
+                  <span className="font-black text-sm text-slate-900 font-mono block">
+                    {totalHours}
+                  </span>
+                  <span className="text-[9px] text-slate-400 uppercase font-semibold block">
+                    HOURS
+                  </span>
+                </div>
+                <div className="border border-slate-200 rounded p-1.5 text-center bg-slate-50">
+                  <span className="font-black text-sm text-slate-900 font-mono block">
+                    {totalDays}
+                  </span>
+                  <span className="text-[9px] text-slate-400 uppercase font-semibold block">
+                    DAY
+                  </span>
+                </div>
+              </div>
+            )}
+
+            {settings.showOdometer && (
+              <div className="text-[10px] text-slate-500 font-mono text-center pt-0.5">
+                Odometer <strong className="text-slate-800">{startKm}</strong> →{" "}
+                <strong className="text-slate-800">{endKm}</strong>
               </div>
             )}
           </div>
-        </div>
-
-        <div className="border border-slate-300 rounded-[4px] p-3 space-y-2 bg-white">
-          <div className="flex items-center justify-between border-b border-slate-200 pb-1.5">
-            <span className="text-[10px] font-bold text-slate-700 uppercase tracking-wider">
-              TRIP DETAILS
-            </span>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2 text-xs">
-            <div>
-              <span className="text-[9px] text-slate-400 uppercase font-semibold block">
-                VEHICLE
-              </span>
-              <span className="font-black text-sm text-slate-900 font-mono tracking-tight block">
-                {vehicleDisplay}
-              </span>
-            </div>
-            <div>
-              <span className="text-[9px] text-slate-400 uppercase font-semibold block">
-                DUTY PERIOD
-              </span>
-              <span className="font-bold text-[11px] text-slate-900 block leading-tight">
-                {dutyPeriodStr}
-              </span>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-3 gap-1.5 pt-1">
-            <div className="border border-slate-200 rounded p-1.5 text-center bg-slate-50">
-              <span className="font-black text-sm text-slate-900 font-mono block">
-                {totalKm}
-              </span>
-              <span className="text-[9px] text-slate-400 uppercase font-semibold block">
-                TOTAL KM
-              </span>
-            </div>
-            <div className="border border-slate-200 rounded p-1.5 text-center bg-slate-50">
-              <span className="font-black text-sm text-slate-900 font-mono block">
-                {totalHours}
-              </span>
-              <span className="text-[9px] text-slate-400 uppercase font-semibold block">
-                HOURS
-              </span>
-            </div>
-            <div className="border border-slate-200 rounded p-1.5 text-center bg-slate-50">
-              <span className="font-black text-sm text-slate-900 font-mono block">
-                {totalDays}
-              </span>
-              <span className="text-[9px] text-slate-400 uppercase font-semibold block">
-                DAY
-              </span>
-            </div>
-          </div>
-
-          <div className="text-[10px] text-slate-500 font-mono text-center pt-0.5">
-            Odometer <strong className="text-slate-800">{startKm}</strong> →{" "}
-            <strong className="text-slate-800">{endKm}</strong>
-          </div>
-        </div>
+        )}
       </div>
 
       {/* 2b. TRAVELLED PLACES */}
-      <div className="border border-slate-300 rounded-[4px] p-2.5 bg-white space-y-1">
+      {settings.showTravelledPlaces && (
+        <div className="border border-slate-300 rounded-[4px] p-2.5 bg-white space-y-1">
         <span className="text-[10px] font-bold text-slate-700 uppercase tracking-wider block">
           TRAVELLED PLACES
         </span>
@@ -629,7 +682,8 @@ export function TaxInvoiceSheet({
             </span>
           )}
         </div>
-      </div>
+        </div>
+      )}
 
       {/* 3. Table of Particulars */}
       <div className="relative border-t-2 border-b-2 border-slate-900 mt-2 overflow-x-auto">
@@ -684,14 +738,16 @@ export function TaxInvoiceSheet({
       {/* 4. Amount in Words and Total Breakdown */}
       <div className="grid grid-cols-1 sm:grid-cols-12 print:grid-cols-12 invoice-split-cols gap-4 pt-1 items-start">
         <div className="sm:col-span-7 print:col-span-7 space-y-1.5 text-xs">
-          <div>
-            <span className="text-[10px] uppercase font-bold text-slate-400 block tracking-wider">
-              AMOUNT IN WORDS
-            </span>
-            <p className="font-bold text-slate-900 leading-snug pt-0.5">
-              {amountInWords}
-            </p>
-          </div>
+          {settings.showAmountInWords && (
+            <div>
+              <span className="text-[10px] uppercase font-bold text-slate-400 block tracking-wider">
+                AMOUNT IN WORDS
+              </span>
+              <p className="font-bold text-slate-900 leading-snug pt-0.5">
+                {amountInWords}
+              </p>
+            </div>
+          )}
         </div>
 
         <div className="sm:col-span-5 print:col-span-5 text-xs space-y-1">
@@ -753,157 +809,169 @@ export function TaxInvoiceSheet({
       </div>
 
       {/* 5. Footer: Bank Details & Authorised Signatory */}
-      <div className="grid grid-cols-1 sm:grid-cols-12 print:grid-cols-12 invoice-split-cols gap-4 pt-3 items-end">
-        <div className="sm:col-span-7 print:col-span-7 border border-slate-300 rounded-[4px] p-3 text-xs bg-white">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex-1 space-y-1">
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                BANK ACCOUNT DETAILS
-              </span>
-              <div className="grid grid-cols-12 gap-1 text-[11px] pt-0.5">
-                <span className="col-span-3 text-slate-500 font-medium">Bank</span>
-                <span className="col-span-9 font-bold text-slate-900">
-                  {defaultBank.bankName}
-                </span>
-
-                <span className="col-span-3 text-slate-500 font-medium">Name</span>
-                <span className="col-span-9 font-bold text-slate-900">
-                  {defaultBank.accountHolderName || supplierName}
-                </span>
-
-                <span className="col-span-3 text-slate-500 font-medium">A/C No</span>
-                <span className="col-span-9 font-black text-slate-900 font-mono tracking-wider">
-                  {defaultBank.accountNumber}
-                </span>
-
-                <span className="col-span-3 text-slate-500 font-medium">IFSC</span>
-                <span className="col-span-9 font-bold text-slate-900 font-mono">
-                  {defaultBank.ifscCode}
-                </span>
-
-                <span className="col-span-3 text-slate-500 font-medium">UPI ID</span>
-                <span className="col-span-9 font-bold text-[#f16623] font-mono break-all">
-                  {effectiveUpiId}
-                </span>
-              </div>
-            </div>
-
-            <div className="shrink-0 flex flex-col items-center justify-center p-2 bg-slate-50 border border-slate-200 rounded-[6px] text-center shadow-2xs self-center sm:self-auto">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={effectiveQrUrl}
-                alt="Payment QR"
-                className="w-[116px] h-[116px] sm:w-[128px] sm:h-[128px] object-contain bg-white rounded-[4px] p-1 print:w-[112px] print:h-[112px]"
-              />
-              <span className="text-[10px] font-bold text-slate-800 mt-1 uppercase tracking-wider block">
-                Scan &amp; Pay
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <div className="sm:col-span-5 print:col-span-5 flex flex-col items-center sm:items-end justify-end">
-          <div className="w-[200px] flex flex-col items-center text-center">
-            <p className="text-xs font-bold text-slate-900 mb-1 w-full text-center">
-              For {supplierName}
-            </p>
-
-            {booking?.isClosed ? (
-              entitySignatureUrl ? (
-                <div className="h-28 w-full flex items-center justify-center my-0.5">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={entitySignatureUrl}
-                    alt="Authorised Stamp / Signature"
-                    className="max-h-28 max-w-[170px] w-auto h-auto object-contain print:max-h-24"
-                  />
-                </div>
-              ) : (
-                <div className="h-24 w-full flex items-center justify-center my-0.5">
-                  <svg width="76" height="76" viewBox="0 0 100 100">
-                    <circle
-                      cx="50"
-                      cy="50"
-                      r="46"
-                      fill="none"
-                      stroke="#1d4ed8"
-                      strokeWidth="2.5"
-                    />
-                    <circle
-                      cx="50"
-                      cy="50"
-                      r="41"
-                      fill="none"
-                      stroke="#1d4ed8"
-                      strokeWidth="1.2"
-                    />
-                    <path id="curveTop" d="M 18,50 A 32,32 0 0,1 82,50" fill="none" />
-                    <path id="curveBottom" d="M 82,50 A 32,32 0 0,1 18,50" fill="none" />
-                    <text
-                      fill="#1d4ed8"
-                      fontSize="8.5"
-                      fontWeight="900"
-                      letterSpacing="1.2"
-                    >
-                      <textPath
-                        href="#curveTop"
-                        startOffset="50%"
-                        textAnchor="middle"
-                      >
-                        RK TRAVELS
-                      </textPath>
-                    </text>
-                    <text
-                      fill="#1d4ed8"
-                      fontSize="7.5"
-                      fontWeight="900"
-                      letterSpacing="1.2"
-                    >
-                      <textPath
-                        href="#curveBottom"
-                        startOffset="50%"
-                        textAnchor="middle"
-                      >
-                        VIJAYAWADA
-                      </textPath>
-                    </text>
-                    <path
-                      d="M 28 54 Q 38 42, 52 46 T 72 48 M 42 38 Q 48 58, 54 62 Q 60 52, 68 56"
-                      fill="none"
-                      stroke="#1d4ed8"
-                      strokeWidth="1.8"
-                      strokeLinecap="round"
-                    />
-                    <circle cx="20" cy="50" r="1.5" fill="#1d4ed8" />
-                    <circle cx="80" cy="50" r="1.5" fill="#1d4ed8" />
-                  </svg>
-                </div>
-              )
-            ) : (
-              <div className="h-24 w-full flex items-center justify-center">
-                {!hideSignaturePendingNote && (
-                  <span className="text-[10px] text-slate-400 italic font-normal print:hidden">
-                    (Signature pending Admin closure)
+      {(settings.showBankDetails || settings.showSignature) && (
+        <div className="grid grid-cols-1 sm:grid-cols-12 print:grid-cols-12 invoice-split-cols gap-4 pt-3 items-end">
+          {settings.showBankDetails ? (
+            <div className="sm:col-span-7 print:col-span-7 border border-slate-300 rounded-[4px] p-3 text-xs bg-white">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex-1 space-y-1">
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
+                    BANK ACCOUNT DETAILS
                   </span>
+                  <div className="grid grid-cols-12 gap-1 text-[11px] pt-0.5">
+                    <span className="col-span-3 text-slate-500 font-medium">Bank</span>
+                    <span className="col-span-9 font-bold text-slate-900">
+                      {defaultBank.bankName}
+                    </span>
+
+                    <span className="col-span-3 text-slate-500 font-medium">Name</span>
+                    <span className="col-span-9 font-bold text-slate-900">
+                      {defaultBank.accountHolderName || supplierName}
+                    </span>
+
+                    <span className="col-span-3 text-slate-500 font-medium">A/C No</span>
+                    <span className="col-span-9 font-black text-slate-900 font-mono tracking-wider">
+                      {defaultBank.accountNumber}
+                    </span>
+
+                    <span className="col-span-3 text-slate-500 font-medium">IFSC</span>
+                    <span className="col-span-9 font-bold text-slate-900 font-mono">
+                      {defaultBank.ifscCode}
+                    </span>
+
+                    <span className="col-span-3 text-slate-500 font-medium">UPI ID</span>
+                    <span className="col-span-9 font-bold text-[#f16623] font-mono break-all">
+                      {effectiveUpiId}
+                    </span>
+                  </div>
+                </div>
+
+                {settings.showPaymentQr && (
+                  <div className="shrink-0 flex flex-col items-center justify-center p-2 bg-slate-50 border border-slate-200 rounded-[6px] text-center shadow-2xs self-center sm:self-auto">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={effectiveQrUrl}
+                      alt="Payment QR"
+                      className="w-[116px] h-[116px] sm:w-[128px] sm:h-[128px] object-contain bg-white rounded-[4px] p-1 print:w-[112px] print:h-[112px]"
+                    />
+                    <span className="text-[10px] font-bold text-slate-800 mt-1 uppercase tracking-wider block">
+                      Scan &amp; Pay
+                    </span>
+                  </div>
                 )}
               </div>
-            )}
-
-            <div className="border-t border-slate-400 pt-1.5 w-full text-center">
-              <span className="text-[11px] font-semibold text-slate-700 block">
-                Authorised Signatory
-              </span>
             </div>
-          </div>
+          ) : (
+            <div className="sm:col-span-7 print:col-span-7" />
+          )}
+
+          {settings.showSignature && (
+            <div className="sm:col-span-5 print:col-span-5 flex flex-col items-center sm:items-end justify-end">
+              <div className="w-[200px] flex flex-col items-center text-center">
+                <p className="text-xs font-bold text-slate-900 mb-1 w-full text-center">
+                  For {supplierName}
+                </p>
+
+                {booking?.isClosed ? (
+                  entitySignatureUrl ? (
+                    <div className="h-28 w-full flex items-center justify-center my-0.5">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={entitySignatureUrl}
+                        alt="Authorised Stamp / Signature"
+                        className="max-h-28 max-w-[170px] w-auto h-auto object-contain print:max-h-24"
+                      />
+                    </div>
+                  ) : (
+                    <div className="h-24 w-full flex items-center justify-center my-0.5">
+                      <svg width="76" height="76" viewBox="0 0 100 100">
+                        <circle
+                          cx="50"
+                          cy="50"
+                          r="46"
+                          fill="none"
+                          stroke="#1d4ed8"
+                          strokeWidth="2.5"
+                        />
+                        <circle
+                          cx="50"
+                          cy="50"
+                          r="41"
+                          fill="none"
+                          stroke="#1d4ed8"
+                          strokeWidth="1.2"
+                        />
+                        <path id="curveTop" d="M 18,50 A 32,32 0 0,1 82,50" fill="none" />
+                        <path id="curveBottom" d="M 82,50 A 32,32 0 0,1 18,50" fill="none" />
+                        <text
+                          fill="#1d4ed8"
+                          fontSize="8.5"
+                          fontWeight="900"
+                          letterSpacing="1.2"
+                        >
+                          <textPath
+                            href="#curveTop"
+                            startOffset="50%"
+                            textAnchor="middle"
+                          >
+                            RK TRAVELS
+                          </textPath>
+                        </text>
+                        <text
+                          fill="#1d4ed8"
+                          fontSize="7.5"
+                          fontWeight="900"
+                          letterSpacing="1.2"
+                        >
+                          <textPath
+                            href="#curveBottom"
+                            startOffset="50%"
+                            textAnchor="middle"
+                          >
+                            VIJAYAWADA
+                          </textPath>
+                        </text>
+                        <path
+                          d="M 28 54 Q 38 42, 52 46 T 72 48 M 42 38 Q 48 58, 54 62 Q 60 52, 68 56"
+                          fill="none"
+                          stroke="#1d4ed8"
+                          strokeWidth="1.8"
+                          strokeLinecap="round"
+                        />
+                        <circle cx="20" cy="50" r="1.5" fill="#1d4ed8" />
+                        <circle cx="80" cy="50" r="1.5" fill="#1d4ed8" />
+                      </svg>
+                    </div>
+                  )
+                ) : (
+                  <div className="h-24 w-full flex items-center justify-center">
+                    {!hideSignaturePendingNote && (
+                      <span className="text-[10px] text-slate-400 italic font-normal print:hidden">
+                        (Signature pending Admin closure)
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                <div className="border-t border-slate-400 pt-1.5 w-full text-center">
+                  <span className="text-[11px] font-semibold text-slate-700 block">
+                    Authorised Signatory
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
-      </div>
+      )}
 
       {/* 6. Disclaimer */}
-      <div className="pt-4 border-t border-slate-200 text-center">
-        <p className="text-[11px] font-semibold text-slate-600 uppercase tracking-wider">
-          Note : This is a system generated report and does not require any signature.
-        </p>
-      </div>
+      {settings.showDisclaimer && (
+        <div className="pt-4 border-t border-slate-200 text-center">
+          <p className="text-[11px] font-semibold text-slate-600 uppercase tracking-wider">
+            Note : This is a system generated report and does not require any signature.
+          </p>
+        </div>
+      )}
     </div>
   );
 }

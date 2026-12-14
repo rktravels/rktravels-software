@@ -27,6 +27,7 @@ export async function GET(
       booking: bundle.booking,
       entityData: bundle.entityData,
       companyData: bundle.companyData,
+      invoiceSettings: bundle.invoiceSettings,
       includeSignature: Boolean(bundle.booking.isClosed),
     });
 
@@ -38,6 +39,7 @@ export async function GET(
         booking: bundle.booking,
         entityData: bundle.entityData,
         companyData: bundle.companyData,
+        invoiceSettings: bundle.invoiceSettings,
         tollReceipts,
         invoiceHtml,
       },

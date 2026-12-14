@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { TaxInvoiceSheet } from "@/components/TaxInvoiceSheet";
 import type { InvoiceBookingData } from "@/components/TaxInvoiceModal";
+import type { InvoiceDisplaySettings } from "@/lib/invoice-settings";
 
 interface TollReceiptItem {
   url: string;
@@ -27,6 +28,7 @@ interface ClientInvoiceResponse {
   booking: Record<string, unknown>;
   entityData: Record<string, unknown>;
   companyData: Record<string, unknown>;
+  invoiceSettings?: Partial<InvoiceDisplaySettings>;
   tollReceipts: TollReceiptItem[];
   error?: string;
 }
@@ -228,6 +230,7 @@ export default function PublicClientInvoicePage({
           booking={booking as unknown as InvoiceBookingData}
           entityData={entity}
           companyData={company}
+          invoiceSettings={data.invoiceSettings}
           showDraftWatermark={false}
           hideSignaturePendingNote={true}
         />

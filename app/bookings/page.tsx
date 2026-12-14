@@ -47,6 +47,7 @@ import {
   MessageSquare,
   Upload,
   ExternalLink,
+  Settings,
 } from "lucide-react";
 import { IosSpinner } from "@/components/IosSpinner";
 import {
@@ -58,6 +59,7 @@ import {
   onSnapshot,
   deleteDoc,
   doc,
+  setDoc,
   updateDoc,
   where,
   getDocs,
@@ -75,6 +77,12 @@ import { TaxInvoiceModal } from "@/components/TaxInvoiceModal";
 import { Toast } from "@/components/Toast";
 import TripSheetModal from "@/components/TripSheetModal";
 import { generateNextInvoiceNumber, generateNextBookingNumber } from "@/lib/invoice-utils";
+import {
+  type InvoiceDisplaySettings,
+  DEFAULT_INVOICE_DISPLAY_SETTINGS,
+  INVOICE_SETTINGS_GROUPS,
+  mergeInvoiceDisplaySettings,
+} from "@/lib/invoice-settings";
 import { useAuth } from "@/context/AuthContext";
 
 // --- Types & Data Models ---
@@ -294,6 +302,14 @@ export default function BookingsPage() {
   const [clientTypeFilter, setClientTypeFilter] = useState<string>("all");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isAllocatingInvoice, setIsAllocatingInvoice] = useState(false);
+  const [invoiceSettings, setInvoiceSettings] = useState<InvoiceDisplaySettings>(
+    DEFAULT_INVOICE_DISPLAY_SETTINGS
+  );
+  const [isInvoiceSettingsOpen, setIsInvoiceSettingsOpen] = useState(false);
+  const [draftInvoiceSettings, setDraftInvoiceSettings] = useState<InvoiceDisplaySettings>(
+    DEFAULT_INVOICE_DISPLAY_SETTINGS
+  );
+  const [isSavingInvoiceSettings, setIsSavingInvoiceSettings] = useState(false);
   const [feedback, setFeedback] = useState<{
     type: "success" | "error";
     message: string;
@@ -768,6 +784,63 @@ export default function BookingsPage() {
       if (unsubComps) unsubComps();
     };
   }, []);
+
+  // -------------------------------------------------------------------------
+  // 0. Subscribe to Global Invoice Display Settings (settings/invoiceConfig)
+  // -------------------------------------------------------------------------
+  useEffect(() => {
+    let unsubSettings: (() => void) | null = null;
+    try {
+      unsubSettings = onSnapshot(doc(db, "settings", "invoiceConfig"), (snap) => {
+        if (snap.exists()) {
+          setInvoiceSettings(mergeInvoiceDisplaySettings(snap.data()));
+        } else {
+          setInvoiceSettings({ ...DEFAULT_INVOICE_DISPLAY_SETTINGS });
+        }
+      });
+    } catch (err) {
+      console.warn("Invoice settings listener notice:", err);
+    }
+    return () => {
+      if (unsubSettings) unsubSettings();
+    };
+  }, []);
+
+  const handleOpenInvoiceSettings = () => {
+    if (!isSuperAdmin) return;
+    setDraftInvoiceSettings({ ...invoiceSettings });
+    setIsInvoiceSettingsOpen(true);
+  };
+
+  const handleSaveInvoiceSettings = async () => {
+    if (!isSuperAdmin) return;
+    setIsSavingInvoiceSettings(true);
+    try {
+      await setDoc(
+        doc(db, "settings", "invoiceConfig"),
+        {
+          ...draftInvoiceSettings,
+          updatedAt: serverTimestamp(),
+          updatedBy: user?.name || "Super Admin",
+        },
+        { merge: true }
+      );
+      setInvoiceSettings({ ...draftInvoiceSettings });
+      setIsInvoiceSettingsOpen(false);
+      setFeedback({
+        type: "success",
+        message: "Invoice display settings saved successfully!",
+      });
+      setTimeout(() => setFeedback(null), 3500);
+    } catch (err: unknown) {
+      console.error("Failed to save invoice settings:", err);
+      const msg = err instanceof Error ? err.message : "Failed to save invoice settings.";
+      setFeedback({ type: "error", message: msg });
+      setTimeout(() => setFeedback(null), 4000);
+    } finally {
+      setIsSavingInvoiceSettings(false);
+    }
+  };
 
   // -------------------------------------------------------------------------
   // 3. Subscribe to Tariffs
@@ -1525,6 +1598,7 @@ export default function BookingsPage() {
       baseFare,
       includedHours,
       includedKm,
+      actualHours,
       extraKmRate,
       extraKm,
       extraKmCost,
@@ -1533,14 +1607,22 @@ export default function BookingsPage() {
       extraHoursCost,
       driverBataCost,
       nightHaltCost,
+      manualNightHaltCost: nightHaltVal,
+      isFuelExclusive,
       fuelChargesCost,
       fuelRatePerKm,
       vehicleMileageKmpl,
       fuelPricePerLitre,
       showFuelInInvoice,
+      tollsAmount: tollVal,
+      parkingAmount: parkVal,
+      statePermitAmount: statePermitVal,
+      mealsAmount: mealsVal,
+      interstateTaxAmount: interstateTaxVal,
       totalPassThrough,
       grossAmount,
       discount: discountVal,
+      netBilled,
       customerAdvance: advanceVal,
       netAmount,
     };
@@ -2742,6 +2824,7 @@ export default function BookingsPage() {
           booking: serializeBookingForApi(emailBooking),
           entityData: entity || {},
           companyData: comp || {},
+          invoiceSettings,
           recipientEmail: emailRecipient.trim(),
           emailSubject: emailSubject.trim(),
           emailMessage: emailCustomMessage.trim(),
@@ -3024,6 +3107,18 @@ export default function BookingsPage() {
             <Receipt className="w-3.5 h-3.5 text-slate-500" />
             <span>Payments Ledger</span>
           </Link>
+
+          {isSuperAdmin && (
+            <button
+              type="button"
+              onClick={handleOpenInvoiceSettings}
+              className="h-[34px] max-h-[34px] px-3 rounded-[6px] border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-normal transition flex items-center gap-1.5 shadow-2xs cursor-pointer"
+              title="Configure which attributes & charges appear on invoices"
+            >
+              <Settings className="w-3.5 h-3.5 text-slate-500" />
+              <span>Invoice Settings</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -5061,22 +5156,29 @@ export default function BookingsPage() {
           {/* ================================================================= */}
           {activeTab === "invoice" && (
             <div className="space-y-4">
-              {/* Detailed Itemized Charges Breakdown Table */}
+              {/* Complete Invoice Data & Itemized Calculation Card */}
               <div className="border border-slate-200 rounded-[6px] bg-white overflow-hidden shadow-xs">
-                <div className="bg-slate-50/80 px-3.5 py-2.5 border-b border-slate-200 flex items-center justify-between">
+                <div className="bg-slate-50/80 px-3.5 py-2.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <Receipt className="w-4 h-4 text-[#f16623]" />
                     <span className="text-xs font-semibold text-slate-900">
-                      Trip Cost &amp; Price Breakdown
+                      Complete Invoice Data &amp; Charges Breakdown
                     </span>
                   </div>
-                  <span className="text-[11px] font-mono text-slate-500">
-                    Category: {selectedVehicleCategory}
-                  </span>
+                  <div className="flex items-center gap-2 text-[11px] font-mono text-slate-500">
+                    {editingBookingId && (
+                      <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-700">
+                        {bookings.find((b) => b.id === editingBookingId)?.invoiceNumber ||
+                          bookings.find((b) => b.id === editingBookingId)?.bookingNumber ||
+                          "Booking"}
+                      </span>
+                    )}
+                    <span>{selectedVehicleCategory}</span>
+                  </div>
                 </div>
 
-                {/* Billed To Client Header */}
-                <div className="p-3 bg-orange-50/40 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                {/* Entity, Client & Traveler Header */}
+                <div className="p-3 bg-orange-50/40 border-b border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                   <div>
                     <span className="text-[10px] text-slate-400 uppercase font-medium block">
                       BILLED TO ({clientType === "Individual Customer" ? "INDIVIDUAL CUSTOMER" : "COMPANY"})
@@ -5099,11 +5201,14 @@ export default function BookingsPage() {
                         : travelerName || selectedCustomerName || "—"}
                     </span>
                   </div>
-                  <div className="text-right">
+                  <div className="sm:text-right">
                     <span className="text-[10px] text-slate-400 uppercase font-medium block">
-                      CLIENT BILLING MODE
+                      OPERATING ENTITY &amp; BILLING MODE
                     </span>
-                    <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-medium border mt-0.5 ${
+                    <span className="text-xs font-medium text-slate-800 block mt-0.5">
+                      {selectedEntityName || "RK Travels"}
+                    </span>
+                    <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-medium border mt-1 ${
                       clientType === "Individual Customer"
                         ? "bg-emerald-50 text-emerald-700 border-emerald-200"
                         : "bg-blue-50 text-blue-700 border-blue-200"
@@ -5113,122 +5218,288 @@ export default function BookingsPage() {
                   </div>
                 </div>
 
-                <div className="p-3.5 divide-y divide-slate-100 text-xs font-normal space-y-2">
-                  {/* Base Package Rate */}
-                  <div className="flex items-center justify-between pt-1">
-                    <span className="text-slate-600">
-                      Base Fare ({selectedTariffType} — {selectedPackageName || "Plan"})
-                    </span>
-                    <span className="font-mono text-slate-900 font-medium">
-                      ₹{pricingBreakdown.baseFare.toLocaleString("en-IN")}
-                    </span>
-                  </div>
-
-                  {/* Extra KM */}
-                  {pricingBreakdown.extraKm > 0 && (
-                    <div className="flex items-center justify-between pt-2">
-                      <span className="text-slate-600">
-                        Extra Distance ({pricingBreakdown.extraKm} KM @ ₹
-                        {pricingBreakdown.extraKmRate}/KM)
+                {/* Trip Assignment, Route, Schedule & Odometer Details */}
+                <div className="p-3 bg-slate-50/60 border-b border-slate-200 grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-[11px]">
+                  {invoiceSettings.showTravelledPlaces && (
+                    <div className="p-2 rounded bg-white border border-slate-200/80">
+                      <span className="text-[10px] text-slate-400 uppercase block">Route</span>
+                      <span className="font-medium text-slate-800 block truncate">
+                        {fromLocation || "—"} → {toLocation || "—"}
                       </span>
-                      <span className="font-mono text-slate-900">
-                        + ₹{pricingBreakdown.extraKmCost.toLocaleString("en-IN")}
+                      {travelledPlaces.length > 0 && (
+                        <span className="text-[10px] text-slate-500 block truncate mt-0.5">
+                          Via: {travelledPlaces.join(", ")}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                  {invoiceSettings.showDutyPeriod && (
+                    <div className="p-2 rounded bg-white border border-slate-200/80">
+                      <span className="text-[10px] text-slate-400 uppercase block">Duty Period</span>
+                      <span className="font-medium text-slate-800 block">
+                        {startDate} {startTime} → {endDate} {endTime}
+                      </span>
+                      {invoiceSettings.showTripMetrics && (
+                        <span className="text-[10px] text-slate-500 block mt-0.5">
+                          {calculatedDuration.totalDays}D {calculatedDuration.totalHours}H ({pricingBreakdown.actualHours} total hrs)
+                        </span>
+                      )}
+                    </div>
+                  )}
+                  {(invoiceSettings.showOdometer || invoiceSettings.showTripMetrics) && (
+                    <div className="p-2 rounded bg-white border border-slate-200/80">
+                      <span className="text-[10px] text-slate-400 uppercase block">Odometer &amp; Distance</span>
+                      {invoiceSettings.showOdometer && (
+                        <span className="font-medium text-slate-800 font-mono block">
+                          {startingKm || 0} → {endingKm || 0}
+                        </span>
+                      )}
+                      {invoiceSettings.showTripMetrics && (
+                        <span className="text-[10px] text-slate-500 block mt-0.5">
+                          Total: {calculatedTotalKm} KM (Incl: {pricingBreakdown.includedKm} KM / {pricingBreakdown.includedHours} Hrs)
+                        </span>
+                      )}
+                    </div>
+                  )}
+                  {invoiceSettings.showVehicle && (
+                    <div className="p-2 rounded bg-white border border-slate-200/80">
+                      <span className="text-[10px] text-slate-400 uppercase block">Vehicle &amp; Driver</span>
+                      <span className="font-medium text-slate-800 block truncate">
+                        {selectedVehicleReg || selectedVehicleCategory || "Unassigned"}
+                      </span>
+                      <span className="text-[10px] text-slate-500 block truncate mt-0.5">
+                        Driver: {selectedDriverName || "Unassigned"}
                       </span>
                     </div>
                   )}
-
-                  {/* Extra Hours */}
-                  {pricingBreakdown.extraHours > 0 && (
-                    <div className="flex items-center justify-between pt-2">
-                      <span className="text-slate-600">
-                        Extra Hours ({pricingBreakdown.extraHours} Hrs @ ₹
-                        {pricingBreakdown.extraHoursRate}/hr)
-                      </span>
-                      <span className="font-mono text-slate-900">
-                        + ₹{pricingBreakdown.extraHoursCost.toLocaleString("en-IN")}
-                      </span>
-                    </div>
-                  )}
-
-                  {/* Driver Bata */}
-                  {pricingBreakdown.driverBataCost > 0 && (
-                    <div className="flex items-center justify-between pt-2">
-                      <span className="text-slate-600">Driver Bata</span>
-                      <span className="font-mono text-slate-900">
-                        + ₹{pricingBreakdown.driverBataCost.toLocaleString("en-IN")}
-                      </span>
-                    </div>
-                  )}
-
-                  {/* Pass-through Charges */}
-                  {pricingBreakdown.totalPassThrough > 0 && (
-                    <div className="flex items-center justify-between pt-2">
-                      <span className="text-slate-600">
-                        Pass-through Charges (Tolls, Parking, Permits, Meals, Border Entry)
-                      </span>
-                      <span className="font-mono text-slate-900">
-                        + ₹
-                        {pricingBreakdown.totalPassThrough.toLocaleString("en-IN")}
-                      </span>
-                    </div>
-                  )}
-
-                  {/* Fuel Charges (Exclusive) */}
-                  {pricingBreakdown.fuelChargesCost > 0 && (
-                    <div className="flex items-center justify-between pt-2">
-                      <div>
-                        <span className="text-slate-600 block">Fuel Charges (Exclusive)</span>
-                        {pricingBreakdown.vehicleMileageKmpl && pricingBreakdown.fuelPricePerLitre ? (
-                          <span className="text-[10px] text-slate-400 font-mono">
-                            {calculatedTotalKm} KM ÷ {pricingBreakdown.vehicleMileageKmpl} km/l @ ₹
-                            {pricingBreakdown.fuelPricePerLitre}/L
-                          </span>
-                        ) : null}
-                      </div>
-                      <span className="font-mono text-slate-900">
-                        + ₹{pricingBreakdown.fuelChargesCost.toLocaleString("en-IN")}
-                      </span>
-                    </div>
-                  )}
-
-                  {/* Gross Total */}
-                  <div className="flex items-center justify-between pt-2.5 border-t border-slate-200 font-medium">
-                    <span className="text-slate-800">Gross Total Amount</span>
-                    <span className="font-mono text-slate-900 text-sm">
-                      ₹{pricingBreakdown.grossAmount.toLocaleString("en-IN")}
-                    </span>
-                  </div>
-
-                  {/* Special Discount */}
-                  {pricingBreakdown.discount > 0 && (
-                    <div className="flex items-center justify-between pt-2 text-rose-600">
-                      <span>Less: Special Concession / Discount</span>
-                      <span className="font-mono font-medium">
-                        − ₹
-                        {pricingBreakdown.discount.toLocaleString("en-IN")}
-                      </span>
-                    </div>
-                  )}
-
-                  {/* Customer Advance */}
-                  {pricingBreakdown.customerAdvance > 0 && (
-                    <div className="flex items-center justify-between pt-2 text-emerald-700">
-                      <span>Less: Customer Advance Paid</span>
-                      <span className="font-mono font-medium">
-                        − ₹
-                        {pricingBreakdown.customerAdvance.toLocaleString("en-IN")}
-                      </span>
-                    </div>
-                  )}
-
-                  {/* Final Net Payable */}
-                  <div className="flex items-center justify-between pt-2.5 border-t-2 border-slate-300 font-semibold text-sm">
-                    <span className="text-slate-900">Net Balance Payable</span>
-                    <span className="font-mono text-[#f16623]">
-                      ₹{pricingBreakdown.netAmount.toLocaleString("en-IN")}
-                    </span>
-                  </div>
                 </div>
+
+                {/* Every Non-Zero Calculated Line Item (Filtered by Invoice Settings) */}
+                {(() => {
+                  const s = invoiceSettings;
+                  const visBase = s.showBaseFare && pricingBreakdown.baseFare > 0 ? pricingBreakdown.baseFare : 0;
+                  const visExtraKm = s.showExtraKm && pricingBreakdown.extraKmCost > 0 ? pricingBreakdown.extraKmCost : 0;
+                  const visExtraHrs = s.showExtraHours && pricingBreakdown.extraHoursCost > 0 ? pricingBreakdown.extraHoursCost : 0;
+                  const visBata = s.showDriverBata && pricingBreakdown.driverBataCost > 0 ? pricingBreakdown.driverBataCost : 0;
+                  const totalNightHalt = pricingBreakdown.nightHaltCost + pricingBreakdown.manualNightHaltCost;
+                  const visNightHalt = s.showNightHalt && totalNightHalt > 0 ? totalNightHalt : 0;
+                  const visFuel = s.showFuelCharges && pricingBreakdown.fuelChargesCost > 0 ? pricingBreakdown.fuelChargesCost : 0;
+                  const visTolls = s.showTolls && pricingBreakdown.tollsAmount > 0 ? pricingBreakdown.tollsAmount : 0;
+                  const visParking = s.showParking && pricingBreakdown.parkingAmount > 0 ? pricingBreakdown.parkingAmount : 0;
+                  const visPermit = s.showStatePermit && pricingBreakdown.statePermitAmount > 0 ? pricingBreakdown.statePermitAmount : 0;
+                  const visMeals = s.showMeals && pricingBreakdown.mealsAmount > 0 ? pricingBreakdown.mealsAmount : 0;
+                  const visEntryTax = s.showInterstateEntryTax && pricingBreakdown.interstateTaxAmount > 0 ? pricingBreakdown.interstateTaxAmount : 0;
+                  const visPassThrough = visTolls + visParking + visPermit + visMeals + visEntryTax;
+                  const visGross = visBase + visExtraKm + visExtraHrs + visBata + visNightHalt + visFuel + visPassThrough;
+                  const visDiscount = s.showDiscount && pricingBreakdown.discount > 0 ? pricingBreakdown.discount : 0;
+                  const visNetBilled = Math.max(0, visGross - visDiscount);
+                  const visAdvance = s.showAdvancePaid && pricingBreakdown.customerAdvance > 0 ? pricingBreakdown.customerAdvance : 0;
+                  const visNetPayable = Math.max(0, visNetBilled - visAdvance);
+
+                  return (
+                    <div className="p-3.5 divide-y divide-slate-100 text-xs font-normal">
+                      {visBase > 0 && (
+                        <div className="flex items-start justify-between py-2 first:pt-0">
+                          <div>
+                            <span className="text-slate-800 font-medium block">
+                              Base Fare ({selectedTariffType} — {selectedPackageName || "Plan"})
+                            </span>
+                            <span className="text-[10px] text-slate-400">
+                              Includes {pricingBreakdown.includedHours} Hrs / {pricingBreakdown.includedKm} KM
+                            </span>
+                          </div>
+                          <span className="font-mono text-slate-900 font-medium">
+                            ₹{visBase.toLocaleString("en-IN")}
+                          </span>
+                        </div>
+                      )}
+
+                      {visExtraKm > 0 && (
+                        <div className="flex items-start justify-between py-2">
+                          <div>
+                            <span className="text-slate-700 block">
+                              Extra Distance ({pricingBreakdown.extraKm} KM @ ₹{pricingBreakdown.extraKmRate}/KM)
+                            </span>
+                            <span className="text-[10px] text-slate-400">
+                              {calculatedTotalKm} total KM − {pricingBreakdown.includedKm} incl. KM
+                            </span>
+                          </div>
+                          <span className="font-mono text-slate-900">
+                            + ₹{visExtraKm.toLocaleString("en-IN")}
+                          </span>
+                        </div>
+                      )}
+
+                      {visExtraHrs > 0 && (
+                        <div className="flex items-start justify-between py-2">
+                          <div>
+                            <span className="text-slate-700 block">
+                              Extra Hours ({pricingBreakdown.extraHours} Hrs @ ₹{pricingBreakdown.extraHoursRate}/hr)
+                            </span>
+                            <span className="text-[10px] text-slate-400">
+                              {pricingBreakdown.actualHours} total Hrs − {pricingBreakdown.includedHours} incl. Hrs
+                            </span>
+                          </div>
+                          <span className="font-mono text-slate-900">
+                            + ₹{visExtraHrs.toLocaleString("en-IN")}
+                          </span>
+                        </div>
+                      )}
+
+                      {visBata > 0 && (
+                        <div className="flex items-center justify-between py-2">
+                          <span className="text-slate-700">Driver Bata</span>
+                          <span className="font-mono text-slate-900">
+                            + ₹{visBata.toLocaleString("en-IN")}
+                          </span>
+                        </div>
+                      )}
+
+                      {visNightHalt > 0 && (
+                        <div className="flex items-start justify-between py-2">
+                          <div>
+                            <span className="text-slate-700 block">Night Halt</span>
+                            <span className="text-[10px] text-slate-400">
+                              {pricingBreakdown.nightHaltCost > 0 && pricingBreakdown.manualNightHaltCost > 0
+                                ? `Tariff: ₹${pricingBreakdown.nightHaltCost.toLocaleString("en-IN")} + Manual: ₹${pricingBreakdown.manualNightHaltCost.toLocaleString("en-IN")}`
+                                : pricingBreakdown.nightHaltCost > 0
+                                ? "Tariff Night Halt"
+                                : "Manual Night Halt"}
+                            </span>
+                          </div>
+                          <span className="font-mono text-slate-900">
+                            + ₹{visNightHalt.toLocaleString("en-IN")}
+                          </span>
+                        </div>
+                      )}
+
+                      {visFuel > 0 && (
+                        <div className="flex items-start justify-between py-2">
+                          <div>
+                            <span className="text-slate-700 block">Fuel Charges (Exclusive)</span>
+                            {pricingBreakdown.vehicleMileageKmpl > 0 &&
+                            pricingBreakdown.fuelPricePerLitre > 0 ? (
+                              <span className="text-[10px] text-slate-400 font-mono">
+                                {calculatedTotalKm} KM ÷ {pricingBreakdown.vehicleMileageKmpl} km/l @ ₹
+                                {pricingBreakdown.fuelPricePerLitre}/L
+                              </span>
+                            ) : pricingBreakdown.fuelRatePerKm > 0 ? (
+                              <span className="text-[10px] text-slate-400 font-mono">
+                                {calculatedTotalKm} KM @ ₹{pricingBreakdown.fuelRatePerKm}/KM
+                              </span>
+                            ) : null}
+                          </div>
+                          <span className="font-mono text-slate-900">
+                            + ₹{visFuel.toLocaleString("en-IN")}
+                          </span>
+                        </div>
+                      )}
+
+                      {visPassThrough > 0 && (
+                        <div className="py-2 space-y-1.5 bg-slate-50/50 -mx-3.5 px-3.5">
+                          <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-slate-500 font-medium pb-0.5">
+                            <span>Pass-Through Charges</span>
+                            <span className="font-mono">
+                              Subtotal: ₹{visPassThrough.toLocaleString("en-IN")}
+                            </span>
+                          </div>
+
+                          {visTolls > 0 && (
+                            <div className="flex items-center justify-between">
+                              <span className="text-slate-700 flex items-center gap-1.5">
+                                <span>Tolls</span>
+                                {tollReceipts.length > 0 && (
+                                  <span className="px-1.5 py-0.5 rounded bg-orange-50 border border-orange-200 text-[#f16623] text-[10px]">
+                                    {tollReceipts.length} attachment{tollReceipts.length > 1 ? "s" : ""}
+                                  </span>
+                                )}
+                              </span>
+                              <span className="font-mono text-slate-900">
+                                + ₹{visTolls.toLocaleString("en-IN")}
+                              </span>
+                            </div>
+                          )}
+
+                          {visParking > 0 && (
+                            <div className="flex items-center justify-between">
+                              <span className="text-slate-700">Parking</span>
+                              <span className="font-mono text-slate-900">
+                                + ₹{visParking.toLocaleString("en-IN")}
+                              </span>
+                            </div>
+                          )}
+
+                          {visPermit > 0 && (
+                            <div className="flex items-center justify-between">
+                              <span className="text-slate-700">State Permit</span>
+                              <span className="font-mono text-slate-900">
+                                + ₹{visPermit.toLocaleString("en-IN")}
+                              </span>
+                            </div>
+                          )}
+
+                          {visMeals > 0 && (
+                            <div className="flex items-center justify-between">
+                              <span className="text-slate-700">Meals</span>
+                              <span className="font-mono text-slate-900">
+                                + ₹{visMeals.toLocaleString("en-IN")}
+                              </span>
+                            </div>
+                          )}
+
+                          {visEntryTax > 0 && (
+                            <div className="flex items-center justify-between">
+                              <span className="text-slate-700">Interstate Entry Tax</span>
+                              <span className="font-mono text-slate-900">
+                                + ₹{visEntryTax.toLocaleString("en-IN")}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      <div className="flex items-center justify-between py-2.5 border-t border-slate-200 font-medium">
+                        <span className="text-slate-800">Gross Total Amount</span>
+                        <span className="font-mono text-slate-900 text-sm">
+                          ₹{visGross.toLocaleString("en-IN")}
+                        </span>
+                      </div>
+
+                      {visDiscount > 0 && (
+                        <>
+                          <div className="flex items-center justify-between py-2 text-rose-600">
+                            <span>Less: Special Concession / Discount</span>
+                            <span className="font-mono font-medium">
+                              − ₹{visDiscount.toLocaleString("en-IN")}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between py-2 font-medium bg-slate-50/70 -mx-3.5 px-3.5">
+                            <span className="text-slate-900">Invoice Total (Gross − Discount)</span>
+                            <span className="font-mono text-slate-900 text-sm">
+                              ₹{visNetBilled.toLocaleString("en-IN")}
+                            </span>
+                          </div>
+                        </>
+                      )}
+
+                      {visAdvance > 0 && (
+                        <div className="flex items-center justify-between py-2 text-emerald-700">
+                          <span>Less: Customer Advance Paid</span>
+                          <span className="font-mono font-medium">
+                            − ₹{visAdvance.toLocaleString("en-IN")}
+                          </span>
+                        </div>
+                      )}
+
+                      <div className="flex items-center justify-between pt-2.5 border-t-2 border-slate-300 font-semibold text-sm">
+                        <span className="text-slate-900">Net Balance Payable</span>
+                        <span className="font-mono text-[#f16623]">
+                          ₹{visNetPayable.toLocaleString("en-IN")}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
 
               {/* Status Selectors */}
@@ -6098,6 +6369,7 @@ export default function BookingsPage() {
       <TaxInvoiceModal
         isOpen={!!invoiceBooking}
         onClose={() => setInvoiceBooking(null)}
+        invoiceSettings={invoiceSettings}
         booking={
           invoiceBooking
             ? {
@@ -6703,6 +6975,145 @@ export default function BookingsPage() {
                   )}
                 </div>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Super Admin Only: Invoice Display Settings Modal */}
+      {isSuperAdmin && isInvoiceSettingsOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-3 animate-in fade-in-50 duration-150">
+          <div className="w-full max-w-2xl max-h-[88vh] bg-white rounded-[8px] shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
+            <div className="px-4 py-3 bg-slate-900 text-white flex items-center justify-between shrink-0">
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded-[5px] bg-[#f16623] text-white flex items-center justify-center">
+                  <Settings className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-xs font-semibold">Invoice Display Settings</h3>
+                  <p className="text-[10px] text-slate-400">
+                    Choose which invoice attributes &amp; charges appear on generated invoices (Super Admin only)
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsInvoiceSettingsOpen(false)}
+                className="w-6 h-6 flex items-center justify-center rounded text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="px-4 py-2 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-[11px] shrink-0">
+              <span className="text-slate-500">
+                Unchecked items are hidden from Invoice Preview, View Invoice, Client Invoices &amp; PDF downloads.
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDraftInvoiceSettings({ ...DEFAULT_INVOICE_DISPLAY_SETTINGS })}
+                  className="px-2.5 py-1 rounded border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 cursor-pointer"
+                >
+                  Select All
+                </button>
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-4 space-y-4">
+              {INVOICE_SETTINGS_GROUPS.map((group) => (
+                <div
+                  key={group.title}
+                  className="border border-slate-200 rounded-[6px] overflow-hidden"
+                >
+                  <div className="px-3 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                    <span className="text-[11px] font-semibold text-slate-800 uppercase tracking-wider">
+                      {group.title}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const allChecked = group.items.every(
+                          (item) => draftInvoiceSettings[item.key]
+                        );
+                        setDraftInvoiceSettings((prev) => {
+                          const next = { ...prev };
+                          for (const item of group.items) {
+                            next[item.key] = !allChecked;
+                          }
+                          return next;
+                        });
+                      }}
+                      className="text-[10px] text-[#f16623] hover:underline cursor-pointer"
+                    >
+                      {group.items.every((item) => draftInvoiceSettings[item.key])
+                        ? "Uncheck group"
+                        : "Check all"}
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:gap-px bg-slate-100">
+                    {group.items.map((opt) => {
+                      const enabled = Boolean(draftInvoiceSettings[opt.key]);
+                      return (
+                        <label
+                          key={opt.key}
+                          className="flex items-start gap-2.5 p-2.5 bg-white hover:bg-orange-50/30 cursor-pointer select-none"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={enabled}
+                            onChange={(e) =>
+                              setDraftInvoiceSettings((prev) => ({
+                                ...prev,
+                                [opt.key]: e.target.checked,
+                              }))
+                            }
+                            className="mt-0.5 w-3.5 h-3.5 accent-[#f16623] rounded cursor-pointer"
+                          />
+                          <div className="min-w-0">
+                            <span className="text-xs font-medium text-slate-800 block leading-tight">
+                              {opt.label}
+                            </span>
+                            <span className="text-[10px] text-slate-400 block mt-0.5 leading-snug">
+                              {opt.description}
+                            </span>
+                          </div>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="px-4 py-2.5 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setIsInvoiceSettingsOpen(false)}
+                disabled={isSavingInvoiceSettings}
+                className="h-[34px] px-3.5 rounded-[6px] border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs transition cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isSavingInvoiceSettings}
+                onClick={handleSaveInvoiceSettings}
+                className="h-[34px] px-4 rounded-[6px] bg-[#f16623] hover:bg-[#d95318] text-white text-xs font-medium transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                {isSavingInvoiceSettings ? (
+                  <>
+                    <IosSpinner className="w-3.5 h-3.5 text-white animate-spin" />
+                    <span>Saving...</span>
+                  </>
+                ) : (
+                  <>
+                    <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                    <span>Save Invoice Settings</span>
+                  </>
+                )}
+              </button>
             </div>
           </div>
         </div>

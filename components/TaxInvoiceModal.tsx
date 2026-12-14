@@ -12,8 +12,13 @@ import {
 import { TaxInvoiceSheet, computeTaxInvoiceMetrics } from "@/components/TaxInvoiceSheet";
 import { useAuth } from "@/context/AuthContext";
 import { IosSpinner } from "@/components/IosSpinner";
-import { doc, updateDoc } from "firebase/firestore";
+import { doc, getDoc, updateDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import {
+  type InvoiceDisplaySettings,
+  DEFAULT_INVOICE_DISPLAY_SETTINGS,
+  mergeInvoiceDisplaySettings,
+} from "@/lib/invoice-settings";
 
 function WhatsAppIcon({ className = "w-3.5 h-3.5" }: { className?: string }) {
   return (
@@ -119,6 +124,7 @@ interface TaxInvoiceModalProps {
   booking: InvoiceBookingData | null;
   entityData?: any; // Operating entity from Firestore
   companyData?: any; // Customer company from Firestore
+  invoiceSettings?: Partial<InvoiceDisplaySettings> | null;
   onGenerateInvoice?: (bookingId: string) => Promise<string | void>;
   isGenerating?: boolean;
   onInvoicePdfUploaded?: (bookingId: string, url: string) => void;
@@ -133,6 +139,7 @@ export function TaxInvoiceModal({
   booking,
   entityData,
   companyData,
+  invoiceSettings: invoiceSettingsProp,
   onGenerateInvoice,
   isGenerating = false,
   onInvoicePdfUploaded,
@@ -152,10 +159,32 @@ export function TaxInvoiceModal({
     waMeUrl?: string;
   } | null>(null);
   const invoiceContainerRef = useRef<HTMLDivElement>(null);
+  const [loadedSettings, setLoadedSettings] = useState<InvoiceDisplaySettings>(
+    DEFAULT_INVOICE_DISPLAY_SETTINGS
+  );
 
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  useEffect(() => {
+    if (!isOpen || invoiceSettingsProp) return;
+    let active = true;
+    getDoc(doc(db, "settings", "invoiceConfig"))
+      .then((snap) => {
+        if (active && snap.exists()) {
+          setLoadedSettings(mergeInvoiceDisplaySettings(snap.data()));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [isOpen, invoiceSettingsProp]);
+
+  const activeSettings = invoiceSettingsProp
+    ? mergeInvoiceDisplaySettings(invoiceSettingsProp)
+    : loadedSettings;
 
   useEffect(() => {
     if (booking) {
@@ -175,7 +204,8 @@ export function TaxInvoiceModal({
   const { isAllocated, billNo, totalInvoiceAmount } = computeTaxInvoiceMetrics(
     booking,
     entityData,
-    companyData
+    companyData,
+    activeSettings
   );
 
   const handlePrint = () => {
@@ -386,6 +416,7 @@ export function TaxInvoiceModal({
               booking={booking}
               entityData={entityData}
               companyData={companyData}
+              invoiceSettings={activeSettings}
             />
           </div>
 

@@ -1,4 +1,8 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import {
+  type InvoiceDisplaySettings,
+  fetchInvoiceDisplaySettings,
+} from "./invoice-settings";
 
 export interface TollReceiptItem {
   url: string;
@@ -12,6 +16,7 @@ export interface ClientInvoiceBundle {
   booking: Record<string, unknown>;
   entityData: Record<string, unknown>;
   companyData: Record<string, unknown>;
+  invoiceSettings: InvoiceDisplaySettings;
 }
 
 export interface AttachmentBufferInput {
@@ -395,10 +400,13 @@ export async function fetchClientInvoiceBundle(
     }
   }
 
+  const invoiceSettings = await fetchInvoiceDisplaySettings();
+
   return {
     booking,
     entityData: serializeFirestoreValue(entityData) as Record<string, unknown>,
     companyData: serializeFirestoreValue(companyData) as Record<string, unknown>,
+    invoiceSettings,
   };
 }
 
@@ -417,6 +425,7 @@ export async function buildMergedClientInvoicePdf(invoiceId: string): Promise<{
     booking: bundle.booking,
     entityData: bundle.entityData,
     companyData: bundle.companyData,
+    invoiceSettings: bundle.invoiceSettings,
     includeSignature: Boolean(bundle.booking.isClosed),
   });
 
