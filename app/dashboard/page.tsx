@@ -2189,12 +2189,17 @@ export default function DashboardPage() {
           ) || entities[0] || null
         }
         companyData={
-          selectedBookingForInvoice?.customerName
+          selectedBookingForInvoice
             ? companies.find(
                 (c) =>
+                  c.id === selectedBookingForInvoice.customerId ||
+                  c.legalName?.toLowerCase() ===
+                    selectedBookingForInvoice.customerName?.toLowerCase() ||
+                  c.companyName?.toLowerCase() ===
+                    selectedBookingForInvoice.customerName?.toLowerCase() ||
                   c.name?.toLowerCase() ===
-                  selectedBookingForInvoice.customerName?.toLowerCase()
-              )
+                    selectedBookingForInvoice.customerName?.toLowerCase()
+              ) || null
             : null
         }
       />

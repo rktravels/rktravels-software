@@ -155,15 +155,22 @@ export function computeTaxInvoiceMetrics(
     str(companyData.legalName) ||
     str(companyData.name) ||
     str(booking.customerName) ||
-    "HIMEROS PHARMA";
+    str(booking.travelerName) ||
+    "Customer";
 
-  const billToAddress =
-    str(companyData.address) ||
-    (str(companyData.addressLine1)
-      ? `${str(companyData.addressLine1)}, ${str(companyData.city)}, ${str(
-          companyData.pinCode
-        )}`
-      : "FLAT NO.102,UMMED CASA BLANCA APPARTMENT,DEVI NAGAR MODE, METRO PILLAR 73,NEW SANGANER ROAD, JAIPUR, 302019");
+  const billToAddressParts = [
+    str(companyData.addressLine1).trim(),
+    str(companyData.addressLine2).trim(),
+    str(companyData.city).trim(),
+    str(companyData.pinCode).trim(),
+  ].filter(Boolean);
+
+  const billToAddress = (
+    str(companyData.address).trim() ||
+    billToAddressParts.join(", ") ||
+    str(booking.customerAddress).trim() ||
+    str(booking.billingAddress).trim()
+  ).trim();
 
   const placeOfSupplyState = str(companyData.billingState) || "Rajasthan";
   const placeOfSupplyCode = getStateCode(placeOfSupplyState);
@@ -556,7 +563,7 @@ export function TaxInvoiceSheet({
             <h3 className="font-bold text-sm text-slate-900 uppercase mt-0.5">
               {billToName}
             </h3>
-            {settings.showBillToAddress && (
+            {settings.showBillToAddress && billToAddress && (
               <p className="text-[11px] text-slate-600 leading-snug mt-1">
                 {billToAddress}
               </p>

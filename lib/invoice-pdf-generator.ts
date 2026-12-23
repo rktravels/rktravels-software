@@ -132,12 +132,24 @@ function computeInvoiceData({
     companyData?.legalName ||
     companyData?.name ||
     booking.customerName ||
-    "HIMEROS PHARMA";
-  const billToAddress =
-    companyData?.address ||
-    (companyData?.addressLine1
-      ? `${companyData.addressLine1}, ${companyData.city || ""}, ${companyData.pinCode || ""}`
-      : "FLAT NO.102,UMMED CASA BLANCA APPARTMENT,DEVI NAGAR MODE, METRO PILLAR 73,NEW SANGANER ROAD, JAIPUR, 302019");
+    booking.travelerName ||
+    "Customer";
+
+  const billToAddressParts = [
+    companyData?.addressLine1,
+    companyData?.addressLine2,
+    companyData?.city,
+    companyData?.pinCode,
+  ]
+    .map((v) => (typeof v === "string" ? v.trim() : v != null ? String(v).trim() : ""))
+    .filter(Boolean);
+
+  const billToAddress = (
+    (typeof companyData?.address === "string" ? companyData.address.trim() : "") ||
+    billToAddressParts.join(", ") ||
+    (typeof booking?.customerAddress === "string" ? booking.customerAddress.trim() : "") ||
+    (typeof booking?.billingAddress === "string" ? booking.billingAddress.trim() : "")
+  ).trim();
 
   const travelerName = booking.travelerName || booking.customerName || "Customer";
   const travelerMobile = booking.travelerMobile || "";
@@ -896,7 +908,7 @@ export function buildInvoiceHtml(params: InvoicePdfParams): string {
         <div>
           <div class="card-title">BILL TO</div>
           <div class="bill-name">${billToName}</div>
-          ${settings.showBillToAddress ? `<div class="bill-address">${billToAddress}</div>` : ""}
+          ${settings.showBillToAddress && billToAddress ? `<div class="bill-address">${billToAddress}</div>` : ""}
         </div>
         ${
           settings.showTravelerDetails
@@ -1282,11 +1294,13 @@ function buildInvoicePdfWithJsPdf(params: InvoicePdfParams): Buffer {
   doc.setTextColor(15, 23, 42);
   doc.text(toPdfSafeText(data.billToName).toUpperCase(), margin + 3, ly);
   ly += 4;
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(8);
-  doc.setTextColor(71, 85, 105);
-  const billAddrLines = doc.splitTextToSize(toPdfSafeText(data.billToAddress), colW - 6).slice(0, 3);
-  doc.text(billAddrLines, margin + 3, ly);
+  if (data.settings.showBillToAddress && data.billToAddress) {
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.setTextColor(71, 85, 105);
+    const billAddrLines = doc.splitTextToSize(toPdfSafeText(data.billToAddress), colW - 6).slice(0, 3);
+    doc.text(billAddrLines, margin + 3, ly);
+  }
   doc.setFontSize(8);
   doc.setTextColor(51, 65, 85);
   doc.text(
